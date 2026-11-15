@@ -7,16 +7,21 @@
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "mkdir -p public && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/maplibre-gl-worker.mjs"
   },
   "dependencies": {
     "3d-tiles-renderer": "^0.5.3",
+    "@mapbox/vector-tile": "^3.0.0",
     "@supabase/supabase-js": "^2.90.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "earcut": "^3.2.4",
     "lucide-react": "^1.61.0",
     "mapbox-gl": "^3.17.0",
+    "maplibre-gl": "^6.17.0",
     "next": "^16.4.3",
+    "pbf": "^5.1.2",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,23 +1,19 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { BUILDINGS_ATTRIBUTION, createBuildingStreamer, type BuildingStats } from "./buildingStreamer";
+import { ORIGIN, fromLocal, lat2tile, lon2tile, tile2lat, tile2lon, toLocal } from "./geo";
+import { ESRI_IMAGERY, ESRI_STREETS, mapboxImagery, probeImagery, type ImageryProvider } from "./imagery";
 
 /**
  * Local world frame used by the whole game:
  *   +X = east, +Y = up, -Z = north (metres), origin = Gateway Arch, St. Louis.
+ * (The math lives in ./geo so it can run without three.js; re-exported here for the game code.)
  */
-export const ORIGIN = { lat: 38.6247, lon: -90.1848 };
+export { ORIGIN, toLocal, fromLocal };
 /** Approx. ellipsoid height of the Mississippi riverfront (orthometric ~130 m, geoid ~ -31 m). */
 const ORIGIN_ELLIPSOID_HEIGHT = 100;
-const M_PER_DEG_LAT = 110_540;
-const M_PER_DEG_LON = 111_320 * Math.cos((ORIGIN.lat * Math.PI) / 180);
 
-export function toLocal(lat: number, lon: number): { x: number; z: number } {
-  return { x: (lon - ORIGIN.lon) * M_PER_DEG_LON, z: -(lat - ORIGIN.lat) * M_PER_DEG_LAT };
-}
-
-export function fromLocal(x: number, z: number): { lat: number; lon: number } {
-  return { lat: ORIGIN.lat - z / M_PER_DEG_LAT, lon: ORIGIN.lon + x / M_PER_DEG_LON };
-}
+/** What the ground is painted with: a drawn street map or satellite photos. */
+export type GroundStyle = "map" | "satellite";
 
 export interface World {
   /** Human readable map source, e.g. "Google Photorealistic 3D". */
@@ -30,10 +26,19 @@ export interface World {
   baseGround: number | null;
   update(camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer, focus: THREE.Vector3): void;
   dispose(): void;
+  /** Switch between the street map and satellite photos (tile worlds only). */
+  setGroundStyle?(style: GroundStyle): void;
+  /** Streaming diagnostics (satellite world only): building tiles/triangles and per-frame build cost. */
+  stats?(): WorldStats;
+}
+
+export interface WorldStats extends BuildingStats {
+  /** Imagery provider in use, or null while the Mapbox token is still being checked. */
+  imagery: ImageryProvider["id"] | null;
 }
 
 // ---------------------------------------------------------------------------
-// Google Photorealistic 3D Tiles (same data source as worldflightsim.com)
+// Google Photorealistic 3D Tiles (optional, needs NEXT_PUBLIC_GOOGLE_MAPS_API_KEY)
 // ---------------------------------------------------------------------------
 
 export async function createGoogleWorld(
@@ -88,41 +93,106 @@ export async function createGoogleWorld(
 }
 
 // ---------------------------------------------------------------------------
-// Fallback: Mapbox satellite imagery ground + OpenStreetMap 3D buildings
+// Fallback: satellite imagery ground (Mapbox, or keyless Esri) + streamed OSM buildings
 // ---------------------------------------------------------------------------
 
-const lon2tile = (lon: number, z: number) => ((lon + 180) / 360) * 2 ** z;
-const lat2tile = (lat: number, z: number) => {
-  const r = (lat * Math.PI) / 180;
-  return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z;
-};
-const tile2lon = (x: number, z: number) => (x / 2 ** z) * 360 - 180;
-const tile2lat = (y: number, z: number) => {
-  const n = Math.PI - (2 * Math.PI * y) / 2 ** z;
-  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-};
+interface GroundTile {
+  mesh: THREE.Mesh;
+  material: THREE.MeshLambertMaterial;
+  z: number;
+  x: number;
+  y: number;
+  /** Texture request issued (tiles made before the provider is known wait). */
+  requested: boolean;
+  disposed: boolean;
+}
 
 interface TileLayer {
   zoom: number;
   radius: number;
   y: number;
-  tiles: Map<string, THREE.Mesh>;
+  tiles: Map<string, GroundTile>;
   centerKey: string;
 }
 
-export function createSatelliteWorld(mapboxToken: string, renderer: THREE.WebGLRenderer): World {
+export function createSatelliteWorld(
+  mapboxToken: string,
+  renderer: THREE.WebGLRenderer,
+  initialStyle: GroundStyle = "map",
+): World {
   const root = new THREE.Group();
   const loader = new THREE.TextureLoader();
   loader.setCrossOrigin("anonymous");
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const abort = new AbortController();
+  let disposed = false;
 
   const layers: TileLayer[] = [
     { zoom: 12, radius: 2, y: -1.2, tiles: new Map(), centerKey: "" },
     { zoom: 14, radius: 3, y: -0.6, tiles: new Map(), centerKey: "" },
     { zoom: 16, radius: 4, y: 0, tiles: new Map(), centerKey: "" },
+    // Sharp enough to read street names when flying low.
+    { zoom: 17, radius: 3, y: 0.5, tiles: new Map(), centerKey: "" },
   ];
 
-  const makeTile = (z: number, x: number, y: number, height: number) => {
+  // ---- Ground source: the street map, or satellite photos (Mapbox if its token really works, else keyless Esri) ----
+  const mapbox = mapboxToken ? mapboxImagery(mapboxToken) : null;
+  let style = initialStyle;
+  /** Bumped on every style switch so late tiles of the previous style are dropped. */
+  let epoch = 0;
+  /** Null until the Mapbox token has been probed; satellite tiles wait meanwhile. */
+  let satellite: ImageryProvider | null = mapbox ? null : ESRI_IMAGERY;
+  let mapboxUsable = false;
+  const current = (): ImageryProvider | null => (style === "map" ? ESRI_STREETS : satellite);
+  /** Providers that actually delivered a texture (per-tile fallback can mix them). */
+  const delivered = new Set<ImageryProvider>();
+
+  /** HUD text for what is really on screen: the providers that delivered tiles, else the chosen one. */
+  const describe = () => {
+    const provider = current();
+    const used = [...delivered].sort((a, b) => Number(b === provider) - Number(a === provider));
+    const sources = used.length ? used : provider ? [provider] : [];
+    world.label = `${sources.length ? sources.map((p) => p.label).join(" / ") : "Satellite imagery"} + OSM buildings`;
+    world.attribution = [...sources.map((p) => p.attribution), BUILDINGS_ATTRIBUTION].join(" · ");
+  };
+
+  /** The provider to retry a failed tile on, if there is a usable one. */
+  const alternate = (p: ImageryProvider) =>
+    p === ESRI_STREETS ? null : p !== ESRI_IMAGERY ? ESRI_IMAGERY : mapboxUsable ? mapbox : null;
+
+  const requestTexture = (tile: GroundTile, from: ImageryProvider, retried: boolean) => {
+    tile.requested = true;
+    const requestedIn = epoch;
+    loader.load(
+      from.url(tile.z, tile.x, tile.y),
+      (texture) => {
+        if (tile.disposed || requestedIn !== epoch) return texture.dispose();
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = anisotropy;
+        tile.material.map?.dispose();
+        tile.material.map = texture;
+        tile.material.color.set(0xffffff);
+        tile.material.needsUpdate = true;
+        if (!delivered.has(from)) {
+          delivered.add(from);
+          describe();
+        }
+      },
+      undefined,
+      () => {
+        if (tile.disposed || retried || requestedIn !== epoch) return;
+        // One retry: on the other provider, or (when there is none) the same one a little later.
+        const other = alternate(from);
+        if (other) requestTexture(tile, other, true);
+        else
+          setTimeout(() => {
+            if (!tile.disposed && requestedIn === epoch) requestTexture(tile, from, true);
+          }, 2000);
+      },
+    );
+  };
+
+  const makeTile = (z: number, x: number, y: number, height: number): GroundTile => {
     const west = tile2lon(x, z);
     const east = tile2lon(x + 1, z);
     const north = tile2lat(y, z);
@@ -137,23 +207,18 @@ export function createSatelliteWorld(mapboxToken: string, renderer: THREE.WebGLR
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(nw.x + w / 2, height, nw.z + d / 2);
     mesh.receiveShadow = true;
-    const url = `https://api.mapbox.com/v4/mapbox.satellite/${z}/${x}/${y}@2x.jpg90?access_token=${mapboxToken}`;
-    loader.load(url, (texture) => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = anisotropy;
-      material.map = texture;
-      material.color.set(0xffffff);
-      material.needsUpdate = true;
-    });
-    return mesh;
+    const tile: GroundTile = { mesh, material, z, x, y, requested: false, disposed: false };
+    const provider = current();
+    if (provider) requestTexture(tile, provider, false);
+    return tile;
   };
 
-  const disposeTile = (mesh: THREE.Mesh) => {
-    root.remove(mesh);
-    mesh.geometry.dispose();
-    const m = mesh.material as THREE.MeshLambertMaterial;
-    m.map?.dispose();
-    m.dispose();
+  const disposeTile = (tile: GroundTile) => {
+    tile.disposed = true;
+    root.remove(tile.mesh);
+    tile.mesh.geometry.dispose();
+    tile.material.map?.dispose();
+    tile.material.dispose();
   };
 
   const updateLayer = (layer: TileLayer, focus: THREE.Vector3) => {
@@ -171,106 +236,74 @@ export function createSatelliteWorld(mapboxToken: string, renderer: THREE.WebGLR
         const k = `${x}/${y}`;
         wanted.add(k);
         if (!layer.tiles.has(k)) {
-          const mesh = makeTile(layer.zoom, x, y, layer.y);
-          layer.tiles.set(k, mesh);
-          root.add(mesh);
+          const tile = makeTile(layer.zoom, x, y, layer.y);
+          layer.tiles.set(k, tile);
+          root.add(tile.mesh);
         }
       }
     }
-    for (const [k, mesh] of layer.tiles) {
+    for (const [k, tile] of layer.tiles) {
       if (!wanted.has(k)) {
-        disposeTile(mesh);
+        disposeTile(tile);
         layer.tiles.delete(k);
       }
     }
   };
 
-  // ---- OpenStreetMap buildings around downtown (extruded, merged) ----
-  const buildings = new THREE.Group();
-  root.add(buildings);
-  const buildingMaterial = new THREE.MeshLambertMaterial({ color: 0xe7e5e4, flatShading: true });
-  const abort = new AbortController();
-  void loadOsmBuildings(abort.signal)
-    .then((geos) => {
-      for (const g of geos) {
-        const mesh = new THREE.Mesh(g, buildingMaterial);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        buildings.add(mesh);
-      }
-    })
-    .catch(() => {
-      /* buildings are optional decoration */
-    });
+  // ---- OpenStreetMap buildings, streamed around the plane (extruded, one merged mesh per tile) ----
+  const buildings = createBuildingStreamer();
+  root.add(buildings.group);
 
-  return {
-    label: "Mapbox satellite + OSM buildings",
-    attribution: "Imagery © Mapbox · Buildings © OpenStreetMap contributors",
+  const world: World = {
+    label: "",
+    attribution: "",
     object: root,
-    colliders: [buildings],
+    colliders: [buildings.group],
     baseGround: 0,
     update(_camera, _renderer, focus) {
       for (const layer of layers) updateLayer(layer, focus);
+      buildings.update(focus);
     },
     dispose() {
+      disposed = true;
       abort.abort();
-      for (const layer of layers) for (const mesh of layer.tiles.values()) disposeTile(mesh);
-      buildings.children.forEach((c) => (c as THREE.Mesh).geometry.dispose());
-      buildingMaterial.dispose();
+      for (const layer of layers) for (const tile of layer.tiles.values()) disposeTile(tile);
+      buildings.dispose();
     },
+    setGroundStyle(next) {
+      if (next === style) return;
+      style = next;
+      epoch++;
+      delivered.clear();
+      const provider = current();
+      // Tiles keep their old picture until the new one arrives, so the ground never flashes blank.
+      for (const layer of layers) {
+        for (const tile of layer.tiles.values()) {
+          tile.requested = false;
+          if (provider) requestTexture(tile, provider, false);
+        }
+      }
+      describe();
+    },
+    stats: () => ({ ...buildings.stats(), imagery: current()?.id ?? null }),
   };
-}
+  describe();
 
-interface OverpassWay {
-  type: string;
-  tags?: Record<string, string>;
-  geometry?: { lat: number; lon: number }[];
-}
-
-async function loadOsmBuildings(signal: AbortSignal): Promise<THREE.BufferGeometry[]> {
-  // ~3 km around the Arch covers downtown, the riverfront and Midtown edge.
-  const dLat = 3000 / M_PER_DEG_LAT;
-  const dLon = 4500 / M_PER_DEG_LON;
-  const bbox = `${ORIGIN.lat - dLat},${ORIGIN.lon - dLon - 0.01},${ORIGIN.lat + dLat},${ORIGIN.lon + dLon * 0.4}`;
-  const query = `[out:json][timeout:25];way["building"](${bbox});out geom;`;
-  const res = await fetch("https://overpass-api.de/api/interpreter", {
-    method: "POST",
-    body: new URLSearchParams({ data: query }),
-    signal,
-  });
-  if (!res.ok) throw new Error(`overpass ${res.status}`);
-  const data = (await res.json()) as { elements: OverpassWay[] };
-
-  const batch: THREE.BufferGeometry[] = [];
-  const merged: THREE.BufferGeometry[] = [];
-  const flush = () => {
-    if (!batch.length) return;
-    const m = mergeGeometries(batch, false);
-    batch.forEach((g) => g.dispose());
-    batch.length = 0;
-    if (m) merged.push(m);
-  };
-
-  for (const el of data.elements) {
-    if (el.type !== "way" || !el.geometry || el.geometry.length < 4) continue;
-    const tags = el.tags ?? {};
-    const levels = parseFloat(tags["building:levels"] ?? "");
-    let height = parseFloat(tags.height ?? "");
-    if (!Number.isFinite(height)) height = Number.isFinite(levels) ? levels * 3.4 : 9;
-    height = Math.max(4, Math.min(height, 260));
-
-    const shape = new THREE.Shape();
-    el.geometry.forEach((p, i) => {
-      const { x, z } = toLocal(p.lat, p.lon);
-      // Shape lives in the XY plane: x = east, y = north (= -z).
-      if (i === 0) shape.moveTo(x, -z);
-      else shape.lineTo(x, -z);
+  if (mapbox) {
+    // One request decides it: a dead/invalid token (401/403) or an unreachable API means Esri.
+    void probeImagery(mapbox, abort.signal).then((ok) => {
+      if (disposed) return;
+      mapboxUsable = ok;
+      satellite = ok ? mapbox : ESRI_IMAGERY;
+      if (!ok) console.warn("Mapbox satellite imagery unavailable (invalid token?), using Esri World Imagery");
+      describe();
+      // Satellite tiles created while the probe was in flight now get their imagery from the right provider.
+      const provider = current();
+      for (const layer of layers) {
+        for (const tile of layer.tiles.values()) if (!tile.requested && provider) requestTexture(tile, provider, false);
+      }
     });
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
-    geo.rotateX(-Math.PI / 2);
-    batch.push(geo);
-    if (batch.length >= 400) flush();
   }
-  flush();
-  return merged;
+
+  return world;
 }

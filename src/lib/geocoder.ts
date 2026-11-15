@@ -8,12 +8,15 @@ export interface GeocodeResult {
   label: string;
 }
 
+/** Set after Mapbox rejects the token, so later searches go straight to the keyless fallback. */
+let mapboxRejected = false;
+
 export async function geocodeStartingLocation(query: string): Promise<GeocodeResult | null> {
   const trimmed = query.trim();
   if (!trimmed) return null;
 
   // 1. Try Mapbox Geocoding v5 bounded to the 50-mile St. Louis launch region
-  if (MAPBOX_TOKEN) {
+  if (MAPBOX_TOKEN && !mapboxRejected) {
     try {
       const params = new URLSearchParams({
         access_token: MAPBOX_TOKEN,
@@ -25,6 +28,7 @@ export async function geocodeStartingLocation(query: string): Promise<GeocodeRes
       const response = await fetch(
         `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(trimmed)}.json?${params}`
       );
+      if (response.status === 401 || response.status === 403) mapboxRejected = true;
       if (response.ok) {
         const data = (await response.json()) as {
           features?: Array<{

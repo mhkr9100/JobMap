@@ -5,9 +5,9 @@ import "./globals.css";
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 
 export const metadata: Metadata = {
-  title: "JobMap — Global Job Directory",
+  title: "JobMap — St. Louis jobs on a map",
   description:
-    "Explore global job opportunities on an interactive map.",
+    "Every on-site and hybrid job around St. Louis, on the building where the work happens. Filter by pay, job type and date, and save the ones you like.",
   applicationName: "JobMap",
   robots: { index: false, follow: false },
 };

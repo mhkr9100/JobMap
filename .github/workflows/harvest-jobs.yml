@@ -52,8 +52,11 @@ jobs:
             printf '::error::Add these repository Actions secrets before harvesting: %s\n' "${missing[*]}"
             exit 1
           fi
+          # Mapbox is optional. Without a token, or once Mapbox rejects it at run
+          # time (401/403, reported as a warning by the harvester), geocoding uses
+          # the keyless fallbacks: bundled gazetteer, US Census, ArcGIS.
           if [[ -z "$MAPBOX_ACCESS_TOKEN" ]]; then
-            echo '::warning::MAPBOX_ACCESS_TOKEN is not configured; address geocoding will use the Census fallback.'
+            echo '::warning::MAPBOX_ACCESS_TOKEN is not configured; geocoding will use the keyless fallbacks.'
           fi
 
       - name: Harvest and upsert jobs

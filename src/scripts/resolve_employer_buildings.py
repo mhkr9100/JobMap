@@ -24,6 +24,7 @@ from urllib.parse import quote, urlparse
 import requests
 from supabase import Client
 
+from geocode_util import mapbox_available, note_mapbox_status
 from harvest_jobs import (
     LAUNCH_CENTER,
     LAUNCH_RADIUS_METERS,
@@ -335,7 +336,8 @@ def _snap_to_mapbox_building(
     session: requests.Session, lng: float, lat: float
 ) -> tuple[list[float], str | None] | None:
     """Snap [lng, lat] onto the nearest Mapbox 3D building polygon/point within 85m."""
-    if not MAPBOX_TOKEN:
+    # A token Mapbox already rejected this run is not retried for every site.
+    if not mapbox_available(MAPBOX_TOKEN):
         return None
     url = f"https://api.mapbox.com/v4/mapbox.mapbox-streets-v8/tilequery/{lng:.6f},{lat:.6f}.json"
     try:
@@ -344,7 +346,7 @@ def _snap_to_mapbox_building(
             params={"layers": "building", "radius": 85, "limit": 5, "access_token": MAPBOX_TOKEN},
             timeout=8,
         )
-        if not res.ok:
+        if not note_mapbox_status(res.status_code) or not res.ok:
             return None
         features = res.json().get("features") or []
         if not features:
@@ -489,8 +491,10 @@ def discover_single_employer_site(
             pass
 
     # 3. Try Mapbox Search Box API v1 (/search/searchbox/v1/forward?types=poi)
-    if MAPBOX_TOKEN:
+    if mapbox_available(MAPBOX_TOKEN):
         for q in queries:
+            if not mapbox_available(MAPBOX_TOKEN):
+                break
             try:
                 res = session.get(
                     "https://api.mapbox.com/search/searchbox/v1/forward",
@@ -504,7 +508,7 @@ def discover_single_employer_site(
                     },
                     timeout=10,
                 )
-                if res.ok:
+                if note_mapbox_status(res.status_code) and res.ok:
                     features = res.json().get("features") or []
                     for feat in features:
                         props = feat.get("properties") or {}

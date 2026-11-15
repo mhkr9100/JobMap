@@ -1,15 +1,22 @@
 import * as THREE from "three";
 import { createPlane, type PlaneModel } from "./plane";
-import { createGoogleWorld, createSatelliteWorld, fromLocal, type World } from "./world";
+import { createGoogleWorld, createSatelliteWorld, fromLocal, toLocal, type GroundStyle, type World } from "./world";
+import { JobLayer, type JobEvent } from "./jobs";
+import type { Job } from "@/types";
 
 export type CameraMode = "chase" | "far" | "cockpit";
 
 export interface HudState {
   speedKts: number;
   altitudeFt: number;
+  /** Height limits the plane is kept between. */
+  minAltitudeFt: number;
+  maxAltitudeFt: number;
   headingDeg: number;
   throttle: number;
   crashed: boolean;
+  /** Flight is frozen (job card open or Space pressed). */
+  holding: boolean;
   cameraMode: CameraMode;
   mapLabel: string;
   attribution: string;
@@ -30,12 +37,26 @@ interface Options {
   mapboxToken: string;
   googleKey?: string;
   onHud: (hud: HudState) => void;
+  onJobEvent?: (event: JobEvent) => void;
+  /** Ids of workplaces the player has already flown over. */
+  visited?: string[];
+  groundStyle?: GroundStyle;
 }
 
 const MAX_RADIUS_M = 80_467; // 50 miles around downtown St. Louis
-const MIN_SPEED = 28;
-const MAX_SPEED = 125;
-const SPAWN = { position: new THREE.Vector3(-2600, 320, 250), yaw: -Math.PI / 2 }; // west of downtown, heading east to the Arch
+const MIN_SPEED = 22; // slow enough to read the pins
+const MAX_SPEED = 140;
+/** The plane is kept between these heights above the ground: below the pins' reveal range, above the streets. */
+const FLOOR_AGL = 60;
+const CEILING_AGL = 760;
+const LIMIT_MARGIN = 70;
+const CRUISE_ALT = 320;
+const SPAWN = { position: new THREE.Vector3(-2600, CRUISE_ALT, 250), yaw: -Math.PI / 2 }; // west of downtown, heading east to the Arch
+/** Time slows down while the pointer rests on a job pointer, so a moving target is easy to click. */
+const HOVER_TIME_SCALE = 0.2;
+
+const HAZE = new THREE.Color(0xf1e9d8);
+const CLOUD_RANGE = 16_000;
 
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
@@ -61,6 +82,7 @@ export class FlightGame {
   private sun: THREE.DirectionalLight;
   private plane: PlaneModel;
   private world: World | null = null;
+  private jobs: JobLayer;
   private clock = new THREE.Clock();
   private raf = 0;
   private disposed = false;
@@ -71,8 +93,17 @@ export class FlightGame {
   private throttle = 0.55;
   private crashed = false;
   private crashTimer = 0;
+  /** Soft white puff shown where the plane bumped into something. */
   private explosion: THREE.Mesh;
+  private skyTexture: THREE.Texture;
+  private clouds: THREE.Group[] = [];
+  private cloudTexture: THREE.Texture | null = null;
+  private cloudMaterial: THREE.SpriteMaterial | null = null;
   private cameraMode: CameraMode = "chase";
+  private holding = false;
+  private snapCamera = true;
+  private width: number;
+  private height: number;
 
   private keys = new Set<string>();
   private touch: ControlAxes = { pitch: 0, roll: 0, yaw: 0, throttle: 0 };
@@ -84,6 +115,8 @@ export class FlightGame {
 
   constructor(private opts: Options) {
     const { container } = opts;
+    this.width = container.clientWidth;
+    this.height = container.clientHeight;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
@@ -93,9 +126,9 @@ export class FlightGame {
 
     this.camera = new THREE.PerspectiveCamera(65, container.clientWidth / container.clientHeight, 1, 60_000);
 
-    const sky = new THREE.Color(0xa7d3f5);
-    this.scene.background = sky;
-    this.scene.fog = new THREE.Fog(sky, 2500, 22_000);
+    this.skyTexture = createSkyTexture();
+    this.scene.background = this.skyTexture;
+    this.scene.fog = new THREE.Fog(HAZE, 2500, 22_000);
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7f5a, 1.4));
     this.sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
@@ -115,10 +148,12 @@ export class FlightGame {
     this.addClouds();
 
     this.explosion = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0, fog: false }),
+      new THREE.SphereGeometry(1, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false }),
     );
     this.scene.add(this.explosion);
+
+    this.jobs = new JobLayer(this.scene, container, this.onJobEvent, opts.visited);
 
     this.raycaster.far = 4000;
     (this.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true;
@@ -143,7 +178,7 @@ export class FlightGame {
       world?.dispose();
       return;
     }
-    if (!world) world = createSatelliteWorld(mapboxToken, this.renderer);
+    if (!world) world = createSatelliteWorld(mapboxToken, this.renderer, this.opts.groundStyle);
     this.world = world;
     this.scene.add(world.object);
     this.groundY = world.baseGround ?? 0;
@@ -159,9 +194,75 @@ export class FlightGame {
     this.cameraMode = this.cameraMode === "chase" ? "far" : this.cameraMode === "far" ? "cockpit" : "chase";
   }
 
+  setJobs(jobs: Job[]) {
+    this.jobs.setJobs(jobs);
+  }
+
+  setJobFilter(query: string) {
+    this.jobs.setFilter(query);
+  }
+
+  /** Open a workplace's job card (null closes it). */
+  selectPlace(id: string | null) {
+    this.jobs.select(id);
+  }
+
+  selectNearestPlace() {
+    this.jobs.selectNearest();
+  }
+
+  /** Set the power lever directly (0..1), e.g. from the on-screen speed control. */
+  setThrottle(throttle: number) {
+    this.throttle = THREE.MathUtils.clamp(throttle, 0, 1);
+    this.emitHud();
+  }
+
+  nudgeThrottle(delta: number) {
+    this.setThrottle(this.throttle + delta);
+  }
+
+  setGroundStyle(style: GroundStyle) {
+    this.world?.setGroundStyle?.(style);
+  }
+
+  setHold(holding: boolean) {
+    this.holding = holding;
+    this.emitHud();
+  }
+
+  /** Take off above a place inside the launch area, heading for the nearest hiring workplace. */
+  startAt(lat: number, lon: number): boolean {
+    const { x, z } = toLocal(lat, lon);
+    if (Math.hypot(x, z) > MAX_RADIUS_M - 500) return false;
+    this.jobs.select(null);
+    this.reset(new THREE.Vector3(x, CRUISE_ALT, z), this.jobs.headingFrom(x, z) ?? SPAWN.yaw);
+    return true;
+  }
+
+  /** Take off a short way west of a place, heading straight at it, so its pin is in view ahead. */
+  approach(lat: number, lon: number): boolean {
+    const { x, z } = toLocal(lat, lon);
+    if (Math.hypot(x, z) > MAX_RADIUS_M - 500) return false;
+    this.jobs.select(null);
+    this.reset(new THREE.Vector3(x - 900, CRUISE_ALT * 0.6, z), SPAWN.yaw);
+    return true;
+  }
+
+  /** Back in the air right above where the plane is now, wings level. */
   respawn() {
-    this.position.copy(SPAWN.position);
-    this.quaternion.setFromAxisAngle(AXIS_Y, SPAWN.yaw);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.quaternion);
+    const ground = Number.isFinite(this.groundY) ? Math.max(this.groundY, 0) : 0;
+    this.reset(
+      new THREE.Vector3(this.position.x, ground + CRUISE_ALT, this.position.z),
+      Math.atan2(-forward.x, -forward.z),
+    );
+  }
+
+  private reset(position: THREE.Vector3, yaw: number) {
+    this.position.copy(position);
+    this.quaternion.setFromAxisAngle(AXIS_Y, yaw);
+    this.snapCamera = true;
+    this.holding = false;
     this.speed = 60;
     this.throttle = 0.55;
     this.crashed = false;
@@ -178,7 +279,13 @@ export class FlightGame {
     window.removeEventListener("blur", this.onBlur);
     window.removeEventListener("resize", this.onResize);
     this.world?.dispose();
+    this.jobs.dispose();
     this.plane.dispose();
+    this.explosion.geometry.dispose();
+    (this.explosion.material as THREE.Material).dispose();
+    this.skyTexture.dispose();
+    this.cloudTexture?.dispose();
+    this.cloudMaterial?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -188,9 +295,17 @@ export class FlightGame {
   private onKeyDown = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.toLowerCase();
     if (key === "c") return this.cycleCamera();
     if (key === "r") return this.respawn();
+    if (key === "e") return this.jobs.selectNearest();
+    // Space and Enter belong to a focused link or button (job card, HUD buttons).
+    if ((key === " " || key === "enter") && !target?.closest("a, button")) {
+      e.preventDefault();
+      return key === " " ? this.setHold(!this.holding) : this.jobs.selectNearest();
+    }
+    if (key === "escape") return this.jobs.select(null);
     if (KEYMAP[key]) {
       e.preventDefault();
       this.keys.add(key);
@@ -205,9 +320,18 @@ export class FlightGame {
 
   private onResize = () => {
     const { container } = this.opts;
-    this.camera.aspect = container.clientWidth / container.clientHeight;
+    this.width = container.clientWidth;
+    this.height = container.clientHeight;
+    if (this.width === 0 || this.height === 0) return;
+    this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    this.renderer.setSize(this.width, this.height);
+  };
+
+  private onJobEvent = (event: JobEvent) => {
+    // Reading a job card should not cost you the plane: hold while it is open.
+    if (event.type === "select") this.holding = event.place !== null;
+    this.opts.onJobEvent?.(event);
   };
 
   private axes(): ControlAxes {
@@ -226,14 +350,15 @@ export class FlightGame {
   private loop = () => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const realDt = Math.min(this.clock.getDelta(), 0.05);
+    const dt = this.holding ? 0 : this.jobs.hovering ? realDt * HOVER_TIME_SCALE : realDt;
     this.frame++;
 
     if (this.crashed) {
       this.crashTimer += dt;
       const m = this.explosion.material as THREE.MeshBasicMaterial;
-      this.explosion.scale.setScalar(4 + this.crashTimer * 30);
-      m.opacity = Math.max(0, 0.9 - this.crashTimer * 0.6);
+      this.explosion.scale.setScalar(3 + this.crashTimer * 14);
+      m.opacity = Math.max(0, 0.8 - this.crashTimer * 0.5);
       if (this.crashTimer > 2.5) this.respawn();
     } else {
       this.fly(dt);
@@ -243,16 +368,19 @@ export class FlightGame {
     this.plane.root.quaternion.copy(this.quaternion);
     this.plane.propeller.rotation.z += dt * (20 + this.throttle * 60);
 
-    this.updateCamera(dt);
+    this.updateCamera(realDt);
 
     // Keep the shadow camera tight around the plane.
     this.sun.position.set(this.position.x + 300, this.position.y + 600, this.position.z + 200);
     this.sun.target.position.copy(this.position);
 
+    if (this.frame % 30 === 0) this.wrapClouds();
     this.world?.update(this.camera, this.renderer, this.position);
+    this.camera.updateMatrixWorld();
+    this.jobs.update(realDt, this.camera, this.position, this.headingDeg(), this.width, this.height);
     this.renderer.render(this.scene, this.camera);
 
-    this.hudTimer += dt;
+    this.hudTimer += realDt;
     if (this.hudTimer > 0.1) {
       this.hudTimer = 0;
       this.emitHud();
@@ -279,11 +407,18 @@ export class FlightGame {
     let rollRate = input.roll * 2.0;
     const yawRate = input.yaw * 0.45;
 
-    // Gentle auto-levelling makes it arcade-friendly (like fly.pieter.com).
+    // Gentle auto-levelling keeps it a toy: let go of the keys and the plane flies itself.
     if (input.roll === 0) rollRate -= bank * 1.6;
     if (input.pitch === 0) pitchRate -= pitchAngle * 0.35;
-    // Stall: below ~30 m/s the nose drops.
-    if (this.speed < 32) pitchRate -= (32 - this.speed) * 0.04;
+    // Stall: well below the slowest cruise the nose drops.
+    if (this.speed < MIN_SPEED - 4) pitchRate -= (MIN_SPEED - 4 - this.speed) * 0.04;
+    // Height limits: the nose is eased level near the floor and the ceiling instead of hitting a wall.
+    const height = this.position.y - this.groundLevel();
+    if (pitchAngle < 0 && height < FLOOR_AGL + LIMIT_MARGIN) {
+      pitchRate -= pitchAngle * 3 * (1 - THREE.MathUtils.clamp((height - FLOOR_AGL) / LIMIT_MARGIN, 0, 1));
+    } else if (pitchAngle > 0 && height > CEILING_AGL - LIMIT_MARGIN) {
+      pitchRate -= pitchAngle * 3 * (1 - THREE.MathUtils.clamp((CEILING_AGL - height) / LIMIT_MARGIN, 0, 1));
+    }
 
     const tmp = new THREE.Quaternion();
     q.multiply(tmp.setFromAxisAngle(AXIS_X, pitchRate * dt));
@@ -308,7 +443,7 @@ export class FlightGame {
     const step = this.speed * dt;
 
     // Forward collision with buildings / 3D tiles.
-    if (this.world && this.frame % 2 === 0) {
+    if (this.world && step > 0 && this.frame % 2 === 0) {
       this.raycaster.set(this.position, forward);
       this.raycaster.far = step * 2 + 6;
       const hit = this.raycaster.intersectObjects(this.world.colliders, true)[0];
@@ -316,7 +451,8 @@ export class FlightGame {
     }
 
     this.position.addScaledVector(forward, step);
-    if (this.position.y > 3000) this.position.y = 3000;
+    const level = this.groundLevel();
+    this.position.y = THREE.MathUtils.clamp(this.position.y, level + FLOOR_AGL, level + CEILING_AGL);
 
     // Ground height under the plane.
     if (this.world && this.frame % 3 === 0) {
@@ -328,6 +464,11 @@ export class FlightGame {
       if (!Number.isFinite(this.groundY)) this.groundY = this.position.y - 500;
     }
     if (this.position.y - this.groundY < 1.6) this.crash();
+  }
+
+  /** Street level under the plane: the flat ground of tile worlds, else whatever the last raycast hit. */
+  private groundLevel(): number {
+    return this.world?.baseGround ?? this.groundY;
   }
 
   private crash() {
@@ -357,7 +498,8 @@ export class FlightGame {
     const pitch = Math.asin(THREE.MathUtils.clamp(forward.y, -1, 1));
     const followQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * 0.7, yaw, 0, "YXZ"));
     const desired = offset.applyQuaternion(followQ).add(this.position);
-    const k = 1 - Math.exp(-6 * dt);
+    const k = this.snapCamera ? 1 : 1 - Math.exp(-6 * dt);
+    this.snapCamera = false;
     cam.position.lerp(desired, k);
 
     const planeUp = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
@@ -365,16 +507,24 @@ export class FlightGame {
     cam.lookAt(new THREE.Vector3().copy(forward).multiplyScalar(18).add(this.position));
   }
 
-  private emitHud() {
+  /** Compass heading in degrees: 0 = north, 90 = east. */
+  private headingDeg(): number {
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.quaternion);
-    const heading = (THREE.MathUtils.radToDeg(Math.atan2(forward.x, -forward.z)) + 360) % 360;
+    return (THREE.MathUtils.radToDeg(Math.atan2(forward.x, -forward.z)) + 360) % 360;
+  }
+
+  private emitHud() {
+    const heading = this.headingDeg();
     const { lat, lon } = fromLocal(this.position.x, this.position.z);
     this.opts.onHud({
       speedKts: this.speed * 1.944,
-      altitudeFt: Math.max(0, (this.position.y - this.groundY) * 3.281),
+      altitudeFt: Math.max(0, (this.position.y - this.groundLevel()) * 3.281),
+      minAltitudeFt: FLOOR_AGL * 3.281,
+      maxAltitudeFt: CEILING_AGL * 3.281,
       headingDeg: heading,
       throttle: this.throttle,
       crashed: this.crashed,
+      holding: this.holding,
       cameraMode: this.cameraMode,
       mapLabel: this.world?.label ?? "Loading map…",
       attribution: this.world?.attribution ?? "",
@@ -384,25 +534,73 @@ export class FlightGame {
     });
   }
 
+  /** Soft billboard clouds scattered in a box that follows the plane. */
   private addClouds() {
-    const geo = new THREE.IcosahedronGeometry(1, 0);
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, transparent: true, opacity: 0.92 });
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const gradient = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gradient.addColorStop(0, "rgba(255,255,255,0.95)");
+    gradient.addColorStop(0.45, "rgba(255,255,255,0.55)");
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+    this.cloudTexture = new THREE.CanvasTexture(canvas);
+    this.cloudTexture.colorSpace = THREE.SRGBColorSpace;
+    this.cloudMaterial = new THREE.SpriteMaterial({ map: this.cloudTexture, transparent: true, depthWrite: false });
+
     const rand = (a: number, b: number) => a + Math.random() * (b - a);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 60; i++) {
       const cloud = new THREE.Group();
-      const cx = rand(-15000, 15000);
-      const cz = rand(-15000, 15000);
-      const cy = rand(550, 900);
-      const puffs = 3 + Math.floor(Math.random() * 4);
+      const puffs = 4 + Math.floor(Math.random() * 5);
       for (let p = 0; p < puffs; p++) {
-        const puff = new THREE.Mesh(geo, mat);
-        const s = rand(40, 90);
-        puff.scale.set(s * 1.4, s * 0.8, s);
-        puff.position.set(rand(-90, 90), rand(-15, 20), rand(-50, 50));
+        const puff = new THREE.Sprite(this.cloudMaterial);
+        const size = rand(260, 520);
+        puff.scale.set(size, size * 0.5, 1);
+        puff.position.set(rand(-330, 330), rand(-30, 40), rand(-200, 200));
         cloud.add(puff);
       }
-      cloud.position.set(cx, cy, cz);
+      cloud.position.set(
+        this.position.x + rand(-CLOUD_RANGE, CLOUD_RANGE),
+        rand(650, 1100),
+        this.position.z + rand(-CLOUD_RANGE, CLOUD_RANGE),
+      );
+      this.clouds.push(cloud);
       this.scene.add(cloud);
     }
   }
+
+  /** Clouds left far behind reappear ahead, so the sky never empties on a long flight. */
+  private wrapClouds() {
+    for (const cloud of this.clouds) {
+      const dx = cloud.position.x - this.position.x;
+      const dz = cloud.position.z - this.position.z;
+      if (Math.abs(dx) > CLOUD_RANGE) cloud.position.x -= Math.sign(dx) * CLOUD_RANGE * 2;
+      if (Math.abs(dz) > CLOUD_RANGE) cloud.position.z -= Math.sign(dz) * CLOUD_RANGE * 2;
+    }
+  }
+}
+
+/** Warm haze at the horizon rising into deep blue: an equirectangular gradient used as the sky. */
+function createSkyTexture(): THREE.Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const haze = `#${HAZE.getHexString()}`;
+    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, "#1f6fd1");
+    gradient.addColorStop(0.3, "#4d9be6");
+    gradient.addColorStop(0.44, "#a9d4f5");
+    gradient.addColorStop(0.5, haze);
+    gradient.addColorStop(1, haze);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  return texture;
 }

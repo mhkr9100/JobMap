@@ -1,6 +1,5 @@
-
-import JobTracker from '@/components/jobmap/job-tracker';
+import JobExplorer from "@/components/explore/JobExplorer";
 
 export default function HomePage() {
-  return <JobTracker />;
+  return <JobExplorer />;
 }

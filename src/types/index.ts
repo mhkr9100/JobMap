@@ -63,4 +63,9 @@ export interface Job {
   industry?: string;
   jobType?: string;
   experienceLevel?: string;
+  /** When JobMap first saw the listing (ISO date); the boards do not give a reliable posting date. */
+  postedAt?: string;
+  /** Yearly pay bounds in dollars, when the listing states pay. */
+  payMin?: number;
+  payMax?: number;
 }

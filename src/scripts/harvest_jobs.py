@@ -7,7 +7,8 @@ Collects jobs from:
 
 Features:
 - Robust SHA-256 deduplication
-- Automatic PostGIS geography coordinates & Mapbox geocoding cache
+- Automatic PostGIS geography coordinates & per-run geocoding cache (Mapbox
+  while its token works, otherwise keyless gazetteer / Census / ArcGIS fallbacks)
 - Salary bounds normalization ($/year)
 - Automatic fallback for legacy database schemas
 """
@@ -18,16 +19,17 @@ import os
 import re
 import struct
 import unicodedata
+from collections import Counter
 from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
-from urllib.parse import quote
 from uuid import UUID
 
 import pandas as pd
-import requests
 from jobspy import scrape_jobs
 from supabase import Client, create_client
+
+from geocode_util import geocode_location, geocoding_summary, log_warning
 
 # All job sectors requested by user: Software, Hardware, Cleaning, Security, etc.
 SEARCH_CATEGORIES: tuple[tuple[str, str], ...] = (
@@ -335,7 +337,11 @@ def _get_supabase() -> Client:
 
 
 def geocode_address(address: str) -> list[float] | None:
-    """Return cached Mapbox [longitude, latitude] coordinates for a location."""
+    """Return cached [longitude, latitude] coordinates for a location.
+
+    Mapbox is used while its token works; a missing or rejected token falls back
+    to the keyless geocoders in geocode_util. Returns None when nothing matched.
+    """
     clean_address = address.strip().replace(", USA", "")
     if not clean_address:
         return None
@@ -344,44 +350,50 @@ def geocode_address(address: str) -> list[float] | None:
     if cache_key in GEOCODE_CACHE:
         return GEOCODE_CACHE[cache_key]
 
-    if MAPBOX_TOKEN:
-        url = f"https://api.mapbox.com/geocoding/v5/mapbox.places/{quote(clean_address)}.json"
-        try:
-            response = requests.get(
-                url,
-                params={"access_token": MAPBOX_TOKEN, "limit": 1, "autocomplete": "false", "country": "us"},
-                timeout=10,
-            )
-            response.raise_for_status()
-            features = response.json().get("features", [])
-            center = features[0].get("center") if features else None
-            if center:
-                coords = [float(center[0]), float(center[1])]
-                GEOCODE_CACHE[cache_key] = coords
-                return coords
-        except Exception as error:
-            print(f"Mapbox geocoding error for {clean_address}: {error}")
+    result = geocode_location(clean_address, MAPBOX_TOKEN)
+    coords = list(result.coords) if result else None
+    GEOCODE_CACHE[cache_key] = coords
+    return coords
 
-    # Fallback to US Census free geocoder
-    try:
-        census_url = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
-        census_res = requests.get(
-            census_url,
-            params={"address": clean_address, "benchmark": "Public_AR_Current", "format": "json"},
-            timeout=8,
+
+def _record_source_results(
+    frame: pd.DataFrame | None, site_rows: Counter[str], site_errors: dict[str, Counter[str]]
+) -> None:
+    """Tally scraped rows and failed searches per job board for the run summary."""
+    if frame is None:
+        return
+    # jobspy reports a blocked or failing board in frame.attrs instead of
+    # raising, so one board answering 403/429 never stops the others.
+    for site, message in (frame.attrs.get("errors") or {}).items():
+        status = re.search(r"status code (\d{3})", str(message))
+        if status and status.group(1) in {"403", "429"}:
+            reason = f"blocked, HTTP {status.group(1)}"
+        else:
+            reason = f"HTTP {status.group(1)}" if status else "error"
+        site_errors.setdefault(str(site), Counter())[reason] += 1
+    if "site" in frame.columns:
+        site_rows.update(_as_text(site) for site in frame["site"])
+
+
+def _print_source_summary(site_rows: Counter[str], site_errors: dict[str, Counter[str]]) -> None:
+    """Print rows and failed searches per job board; blocked boards are non-fatal."""
+    print("Source summary:")
+    blocked: list[str] = []
+    for site in SITES:
+        line = f"  {site}: {site_rows[site]} rows"
+        errors = site_errors.get(site)
+        if errors:
+            reasons = ", ".join(f"{reason} x{count}" for reason, count in errors.most_common())
+            line += f"; {sum(errors.values())} of {len(SEARCH_CATEGORIES)} searches failed ({reasons})"
+            if any(reason.startswith("blocked") for reason in errors):
+                blocked.append(site)
+        print(line)
+    if blocked:
+        working = [site for site in SITES if site_rows[site]]
+        log_warning(
+            f"Job sources that refused requests this run (skipped, non-fatal): {', '.join(blocked)}. "
+            f"Sources that returned rows: {', '.join(working) or 'none'}."
         )
-        if census_res.ok:
-            matches = census_res.json().get("result", {}).get("addressMatches", [])
-            if matches:
-                pt = matches[0].get("coordinates", {})
-                coords = [float(pt.get("x", 0)), float(pt.get("y", 0))]
-                GEOCODE_CACHE[cache_key] = coords
-                return coords
-    except Exception:
-        pass
-
-    GEOCODE_CACHE[cache_key] = None
-    return None
 
 
 def _salary_bounds(row: pd.Series, salary_text: str) -> tuple[int | None, int | None]:
@@ -463,6 +475,8 @@ def harvest_and_upload(location: str | None = None) -> int:
     records_by_hash: dict[str, dict[str, object]] = {}
     category_failures: list[str] = []
     category_results = 0
+    site_rows: Counter[str] = Counter()
+    site_errors: dict[str, Counter[str]] = {}
 
     # Search all configured categories from local job-board results only. Remote
     # roles are excluded, and geocoded points are clipped to the launch radius.
@@ -480,6 +494,7 @@ def harvest_and_upload(location: str | None = None) -> int:
             category_failures.append(industry)
             continue
 
+        _record_source_results(frame, site_rows, site_errors)
         if frame is None or frame.empty:
             continue
 
@@ -518,6 +533,8 @@ def harvest_and_upload(location: str | None = None) -> int:
                 "source_location": location_label,
                 "location": _postgis_point(coords),
                 "coords": coords,
+                # A geocoded job-board label is never rooftop-exact; only the
+                # verified employer-site match below upgrades the precision.
                 "location_precision": "approximate",
                 "salary": salary_text or "Not Listed",
                 "salary_min": salary_min,
@@ -540,7 +557,14 @@ def harvest_and_upload(location: str | None = None) -> int:
         f"{len(SEARCH_CATEGORIES)} categories completed; {category_results} "
         f"scraped rows; {len(category_failures)} category errors."
     )
+    _print_source_summary(site_rows, site_errors)
+    print(geocoding_summary())
 
+    if not records and not category_results:
+        raise RuntimeError(
+            "Harvest scraped no rows: every job source was blocked, failed, or "
+            "empty this run. Nothing was upserted; see the source summary above."
+        )
     if not records:
         raise RuntimeError(
             "Harvest produced no geocoded job records. Check source availability, "

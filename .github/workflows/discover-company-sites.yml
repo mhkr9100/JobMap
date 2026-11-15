@@ -39,6 +39,8 @@ jobs:
       - name: Resolve active job employers to verified buildings and logos
         if: ${{ github.event.inputs.mode == 'active-employers' }}
         run: python src/scripts/resolve_employer_buildings.py
+        # MAPBOX_ACCESS_TOKEN is optional: a missing or rejected token only skips
+        # the Mapbox building snap and POI lookup for the run.
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
