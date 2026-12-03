@@ -211,6 +211,8 @@ Checked on Linux with Node 22, from a fresh clone, with no environment variables
 
 - Install, `typecheck` and `build` finish without errors.
 - `/` loads and lists the 70 sample jobs; the job-type filter narrows the list and is written to the URL.
+- Clicking a job opens the card for its building; the listing links point at the job's
+  `application_url`, and Save and Mark applied update the counters and `localStorage`.
 - `/fly` starts and reports "70 jobs in 17 places".
 - `/admin` and `/map` show a note that says what they need. `/api/admin/users` answers 503 with the same explanation.
 - No request goes to Supabase from any of the four pages.
