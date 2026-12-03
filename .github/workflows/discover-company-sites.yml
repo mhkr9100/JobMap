@@ -1,9 +1,12 @@
 name: Discover St. Louis employer sites
 
+# Optional: only for the "bring your own Supabase database" setup (see README).
+# Manual by default, so a fork without the secrets does not fail on a timer.
+# To refresh monthly, add this under "on:" (same indentation as workflow_dispatch):
+#   schedule:
+#     - cron: "0 6 1 * *"
+# A scheduled run has no "mode" input and therefore does the full regional refresh.
 on:
-  schedule:
-    # Refresh public business/site data monthly; the job harvest itself remains hourly.
-    - cron: "0 6 1 * *"
   workflow_dispatch:
     inputs:
       mode:

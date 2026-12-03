@@ -1,9 +1,11 @@
 name: Harvest jobs
 
+# Optional: only for the "bring your own Supabase database" setup (see README).
+# Manual by default, so a fork without the secrets does not fail on a timer.
+# To harvest every hour, add this under "on:" (same indentation as workflow_dispatch):
+#   schedule:
+#     - cron: "17 * * * *"
 on:
-  schedule:
-    # Runs at minute 17 of every hour
-    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       location:
