@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { REGION_BBOX } from "@/lib/region";
 
 export const runtime = "nodejs";
 
@@ -8,8 +9,16 @@ type AdminAction = "ban" | "unban" | "set-role";
 async function getAdminClients(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !publicKey) {
+    return {
+      response: NextResponse.json(
+        { error: "The admin API needs your own Supabase project. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, then rebuild." },
+        { status: 503 },
+      ),
+    };
+  }
   const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!url || !publicKey || !token) return { response: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
+  if (!token) return { response: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
 
   const userClient = createClient(url, publicKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -31,7 +40,7 @@ async function getAdminClients(request: Request) {
   if (!secretKey) {
     return {
       response: NextResponse.json(
-        { error: "User management is not configured. Add SUPABASE_SECRET_KEY to the Vercel server environment." },
+        { error: "User management is not configured. Add SUPABASE_SECRET_KEY to the server environment." },
         { status: 503 },
       ),
     };
@@ -64,10 +73,10 @@ export async function GET(request: Request) {
   const [eventResult, jobsResult, orgsResult, sitesResult, pinnedJobsResult] = await Promise.all([
     context.admin.from("analytics_events").select("id", { count: "exact", head: true }).gte("created_at", new Date(since).toISOString()),
     context.admin.rpc("get_jobs_in_viewport", {
-      min_lng: -91.2,
-      min_lat: 37.88,
-      max_lng: -89.2,
-      max_lat: 39.37,
+      min_lng: REGION_BBOX.minLng,
+      min_lat: REGION_BBOX.minLat,
+      max_lng: REGION_BBOX.maxLng,
+      max_lat: REGION_BBOX.maxLat,
     }, { count: "exact", head: true }),
     context.admin.from("organizations").select("id", { count: "exact", head: true }),
     context.admin.from("organization_sites").select("id", { count: "exact", head: true }).in("location_precision", ["building", "site", "address"]),

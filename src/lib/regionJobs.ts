@@ -1,11 +1,14 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { isActiveJob, mapSupabaseJob } from "@/lib/jobs";
+import { REGION_BBOX } from "@/lib/region";
 import { supabase } from "@/lib/supabase";
 import type { Job } from "@/types";
 
-/** Box around the 50-mile St. Louis launch radius; the RPC enforces the exact circle. */
-const REGION = { min_lng: -91.14, min_lat: 37.904, max_lng: -89.26, max_lat: 39.35 };
+type Row = Record<string, unknown>;
+
+const DAY_MS = 86_400_000;
 const PAGE_SIZE = 1000;
-// Descriptions are left out on purpose: they are ~1.8 MB in total and every job links out to its listing.
+// Descriptions are left out on purpose: they are large and every job links out to its listing.
 const COLUMNS = [
   "id",
   "company",
@@ -28,10 +31,31 @@ const COLUMNS = [
   "logo_url",
 ].join(",");
 
-/** Every active, non-remote job inside the launch region. */
+/** Where the jobs on screen came from; set by the last successful `loadRegionJobs`. */
+export type JobSource = "sample" | "file" | "supabase";
+let lastSource: JobSource | null = null;
+export const lastJobSource = (): JobSource | null => lastSource;
+
+/**
+ * Every active, non-remote job to show.
+ *
+ * Default: the local JSON file served by /api/jobs (data/sample-jobs.json unless
+ * JOBS_FILE points elsewhere), with no account and no database. Only when your own
+ * Supabase project is configured are the jobs read from it instead.
+ */
 export async function loadRegionJobs(signal?: AbortSignal): Promise<Job[]> {
-  const [rows, firstSeen] = await Promise.all([loadRows(signal), loadFirstSeen(signal)]);
-  return rows
+  const now = Date.now();
+  let rows: Row[];
+  let source: JobSource;
+  if (supabase) {
+    rows = await loadSupabaseRows(supabase, signal);
+    source = "supabase";
+  } else {
+    const local = await loadLocalRows(signal);
+    rows = local.rows.map((row) => normalizeLocalRow(row, now));
+    source = local.sample ? "sample" : "file";
+  }
+  const jobs = rows
     .map((row, index) => {
       const job = mapSupabaseJob(row, index);
       if (!job) return null;
@@ -39,26 +63,74 @@ export async function loadRegionJobs(signal?: AbortSignal): Promise<Job[]> {
       const high = Number(row.salary_max);
       if (low > 0) job.payMin = low;
       if (high > 0) job.payMax = high;
-      // The harvester stores pay as yearly bounds; the free-text salary column is usually empty.
+      // Pay is stored as yearly bounds; the free-text salary field is usually empty.
       if (!job.salary) job.salary = payLabel(job.payMin, job.payMax);
-      job.postedAt = firstSeen.get(job.id);
+      if (typeof row.created_at === "string" && row.created_at) job.postedAt = row.created_at;
       return job;
     })
     .filter((job): job is Job => job !== null && isActiveJob(job));
+  lastSource = source;
+  return jobs;
 }
 
-async function loadRows(signal?: AbortSignal): Promise<Record<string, unknown>[]> {
-  const rows: Record<string, unknown>[] = [];
+// ---- Local file (default) ----
+
+async function loadLocalRows(signal?: AbortSignal): Promise<{ rows: Row[]; sample: boolean }> {
+  const response = await fetch("/api/jobs", { signal, cache: "no-store" });
+  const body = (await response.json().catch(() => null)) as { jobs?: unknown; sample?: unknown; error?: unknown } | null;
+  if (!response.ok || !body || !Array.isArray(body.jobs)) {
+    throw new Error(typeof body?.error === "string" ? body.error : `the jobs file could not be read (HTTP ${response.status})`);
+  }
+  const rows = body.jobs.filter((row): row is Row => !!row && typeof row === "object" && !Array.isArray(row));
+  return { rows, sample: body.sample === true };
+}
+
+/**
+ * Bring a row of the local file to the shape of a database row (see README, "Jobs file").
+ * Accepts `lat` + `lng` in place of `coords`, and `posted_at` (ISO date) or
+ * `posted_days_ago` (number) for the posting date.
+ */
+function normalizeLocalRow(row: Row, now: number): Row {
+  const next: Row = { ...row };
+  if (!Array.isArray(row.coords) && row.lat != null && row.lng != null) {
+    const lng = Number(row.lng);
+    const lat = Number(row.lat);
+    if (Number.isFinite(lng) && Number.isFinite(lat)) next.coords = [lng, lat];
+  }
+  // A file with exact coordinates describes buildings unless it says otherwise.
+  if (row.location_precision == null) next.location_precision = "building";
+  const daysAgo = Number(row.posted_days_ago);
+  if (typeof row.posted_at === "string" && row.posted_at) next.created_at = row.posted_at;
+  else if (row.posted_days_ago != null && Number.isFinite(daysAgo)) next.created_at = new Date(now - daysAgo * DAY_MS).toISOString();
+  return next;
+}
+
+// ---- Your own Supabase project (optional) ----
+
+async function loadSupabaseRows(client: SupabaseClient, signal?: AbortSignal): Promise<Row[]> {
+  const [rows, firstSeen] = await Promise.all([loadViewportRows(client, signal), loadFirstSeen(client, signal)]);
+  return rows.map((row) => ({ ...row, created_at: firstSeen.get(String(row.id)) }));
+}
+
+/** The RPC takes a box; the SQL function itself decides which jobs inside it are returned. */
+async function loadViewportRows(client: SupabaseClient, signal?: AbortSignal): Promise<Row[]> {
+  const box = {
+    min_lng: REGION_BBOX.minLng,
+    min_lat: REGION_BBOX.minLat,
+    max_lng: REGION_BBOX.maxLng,
+    max_lat: REGION_BBOX.maxLat,
+  };
+  const rows: Row[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    let query = supabase
-      .rpc("get_jobs_in_viewport", REGION)
+    let query = client
+      .rpc("get_jobs_in_viewport", box)
       .select(COLUMNS)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
-    const page = (data ?? []) as unknown as Record<string, unknown>[];
+    const page = (data ?? []) as unknown as Row[];
     rows.push(...page);
     if (page.length < PAGE_SIZE) break;
   }
@@ -66,10 +138,10 @@ async function loadRows(signal?: AbortSignal): Promise<Record<string, unknown>[]
 }
 
 /** The viewport RPC does not return created_at, so read it straight from the (publicly readable) table. */
-async function loadFirstSeen(signal?: AbortSignal): Promise<Map<string, string>> {
+async function loadFirstSeen(client: SupabaseClient, signal?: AbortSignal): Promise<Map<string, string>> {
   const firstSeen = new Map<string, string>();
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    let query = supabase
+    let query = client
       .from("jobs")
       .select("id,created_at")
       .order("id", { ascending: true })

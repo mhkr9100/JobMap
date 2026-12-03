@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
 interface AdminMetrics {
@@ -23,7 +24,26 @@ interface AdminUser {
   role: "user" | "admin";
 }
 
+/** The admin page signs in against, and manages users of, your own Supabase project. Without one it only explains that. */
 export default function AdminDashboard() {
+  if (supabase) return <Dashboard supabase={supabase} />;
+  return (
+    <main className="min-h-screen bg-slate-950 px-5 py-10 text-white">
+      <section className="mx-auto max-w-2xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-blue-300">JobMap</p>
+        <h1 className="mt-2 text-3xl font-semibold">Admin dashboard</h1>
+        <p className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5 text-sm leading-6 text-slate-200">
+          This page needs your own Supabase project. It is not required to use JobMap: the map reads a local jobs file by
+          default. To turn the admin page on, create a Supabase project, apply the SQL in <code>supabase/</code>, set{" "}
+          <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and rebuild. The README has
+          the steps.
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function Dashboard({ supabase }: { supabase: SupabaseClient }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState<string | null>(null);
@@ -57,7 +77,7 @@ export default function AdminDashboard() {
       setCurrentUserId(data.session?.user.id ?? null);
       void loadDashboard(accessToken);
     });
-  }, [loadDashboard]);
+  }, [loadDashboard, supabase]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

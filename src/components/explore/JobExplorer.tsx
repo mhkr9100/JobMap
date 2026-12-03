@@ -22,7 +22,8 @@ import {
 } from "@/lib/jobFilters";
 import { geocodeStartingLocation } from "@/lib/geocoder";
 import { groupJobPlaces, placeName, type JobPlace } from "@/lib/places";
-import { loadRegionJobs } from "@/lib/regionJobs";
+import { REGION_NAME } from "@/lib/region";
+import { lastJobSource, loadRegionJobs } from "@/lib/regionJobs";
 import { setJobStatus, useTracker } from "@/lib/tracker";
 import { cn } from "@/lib/utils";
 import type { Job } from "@/types";
@@ -169,6 +170,7 @@ export default function JobExplorer() {
   const tracker = useTracker();
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [sampleData, setSampleData] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [filters, setFilters] = useState<JobFilters>(DEFAULT_FILTERS);
   const [urlReady, setUrlReady] = useState(false);
@@ -194,6 +196,7 @@ export default function JobExplorer() {
         if (controller.signal.aborted) return;
         setNow(Date.now());
         setJobs(loaded);
+        setSampleData(lastJobSource() === "sample");
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : String(error));
@@ -338,7 +341,7 @@ export default function JobExplorer() {
     try {
       const result = await geocodeStartingLocation(query);
       if (!result) {
-        setPlaceError("Could not find that place around St. Louis.");
+        setPlaceError(`Could not find that place around ${REGION_NAME}.`);
       } else {
         setTarget({ center: result.coords, zoom: result.isCityOnly ? 12.5 : 14.5, nonce: Date.now() });
         setMobileView("map");
@@ -413,7 +416,7 @@ export default function JobExplorer() {
             <MapPin className="size-4" strokeWidth={2.75} />
           </span>
           <span className="hidden sm:inline">JobMap</span>
-          <span className="hidden font-medium text-slate-400 lg:inline">St. Louis</span>
+          <span className="hidden font-medium text-slate-400 lg:inline">{REGION_NAME}</span>
         </Link>
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 focus-within:border-blue-500 focus-within:bg-white md:max-w-md">
           <Search className="size-4 shrink-0 text-slate-400" />
@@ -439,7 +442,7 @@ export default function JobExplorer() {
             id="go-to"
             value={place}
             onChange={(e) => setPlace(e.target.value)}
-            placeholder="Near: Clayton, 63110, an address…"
+            placeholder="Near: a city, ZIP code or address…"
             className="w-full min-w-0 bg-transparent py-2 text-sm outline-none placeholder:text-slate-400"
           />
           <button
@@ -484,6 +487,11 @@ export default function JobExplorer() {
       {placeError && (
         <p role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-1.5 text-xs text-rose-800">
           {placeError}
+        </p>
+      )}
+      {sampleData && (
+        <p className="border-b border-sky-200 bg-sky-50 px-4 py-1.5 text-xs text-sky-900">
+          Sample data: these companies and jobs are made up. Put your own jobs in a JSON file to replace them (see the README).
         </p>
       )}
       {staleDays >= STALE_AFTER_DAYS && (
