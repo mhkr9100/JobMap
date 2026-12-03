@@ -1,6 +1,7 @@
 import type { Job } from "@/types";
 import { companyLogoUrl } from "@/lib/jobs";
 import { toLocal } from "@/lib/flight/geo";
+import { REGION_NAME } from "@/lib/region";
 
 /**
  * Jobs grouped by where the work happens: one workplace (an exact building or
@@ -18,7 +19,7 @@ export interface JobPlace {
   id: string;
   kind: "building" | "area";
   lngLat: [number, number];
-  /** Flight-world metres (east / south of the Gateway Arch). */
+  /** Flight-world metres (east / south of the region centre). */
   x: number;
   z: number;
   label: string;
@@ -27,7 +28,7 @@ export interface JobPlace {
 }
 
 function areaLabel(label: string): string {
-  return label.replace(/,\s*(USA|United States)$/i, "").trim() || "St. Louis area";
+  return label.replace(/,\s*(USA|United States)$/i, "").trim() || `${REGION_NAME} area`;
 }
 
 /** Group jobs into workplaces (~10 m) and city-level areas (~100 m). */

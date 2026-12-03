@@ -5,6 +5,7 @@ import { Map as MapLibreMap, Marker, setWorkerUrl, type GeoJSONSource } from "ma
 import type { FeatureCollection, Point } from "geojson";
 import { Maximize2, Plane } from "lucide-react";
 import type { PlaceSummary } from "@/lib/flight/jobs";
+import { REGION_MAP_BOUNDS } from "@/lib/region";
 
 /**
  * The corner minimap: a real street map that follows the plane, with a dot for every
@@ -18,10 +19,6 @@ import type { PlaceSummary } from "@/lib/flight/jobs";
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
-const REGION: [[number, number], [number, number]] = [
-  [-91.3, 37.8],
-  [-89.1, 39.45],
-];
 const MINI_ZOOM = 12.4;
 const LIST_LIMIT = 60;
 const COLORS = { place: "#2563eb", area: "#a855f7", visited: "#f59e0b", target: "#06b6d4" };
@@ -103,7 +100,7 @@ export default function JobMiniMap({ places, visited, targetId, plane, expanded,
         style: STYLE_URL,
         center: [planeRef.current.lon, planeRef.current.lat],
         zoom: MINI_ZOOM,
-        maxBounds: REGION,
+        maxBounds: REGION_MAP_BOUNDS,
         minZoom: 8,
         attributionControl: { compact: true },
         dragRotate: false,

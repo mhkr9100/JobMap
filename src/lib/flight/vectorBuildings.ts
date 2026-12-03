@@ -10,7 +10,7 @@ import { tileToLocal } from "./geo";
  * Everything here is pure typed-array math (no three.js / WebGL) so it runs in Node for tests.
  */
 
-/** Deepest zoom OpenFreeMap serves; one tile is ~1.9 km across at St. Louis. */
+/** Deepest zoom OpenFreeMap serves; one tile is ~1.9 km across at 38.6° latitude. */
 export const BUILDING_ZOOM = 14;
 export const MIN_BUILDING_HEIGHT = 3;
 export const MAX_BUILDING_HEIGHT = 300;

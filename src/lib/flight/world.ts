@@ -5,11 +5,14 @@ import { ESRI_IMAGERY, ESRI_STREETS, mapboxImagery, probeImagery, type ImageryPr
 
 /**
  * Local world frame used by the whole game:
- *   +X = east, +Y = up, -Z = north (metres), origin = Gateway Arch, St. Louis.
+ *   +X = east, +Y = up, -Z = north (metres), origin = the region centre (see ./geo).
  * (The math lives in ./geo so it can run without three.js; re-exported here for the game code.)
  */
 export { ORIGIN, toLocal, fromLocal };
-/** Approx. ellipsoid height of the Mississippi riverfront (orthometric ~130 m, geoid ~ -31 m). */
+/**
+ * Approx. ellipsoid height of the Mississippi riverfront at St. Louis (orthometric ~130 m, geoid ~ -31 m).
+ * Only used with Google 3D Tiles; another city needs its own ground height here.
+ */
 const ORIGIN_ELLIPSOID_HEIGHT = 100;
 
 /** What the ground is painted with: a drawn street map or satellite photos. */

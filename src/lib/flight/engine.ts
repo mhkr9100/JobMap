@@ -3,6 +3,7 @@ import { createPlane, type PlaneModel } from "./plane";
 import { createGoogleWorld, createSatelliteWorld, fromLocal, toLocal, type GroundStyle, type World } from "./world";
 import { JobLayer, type JobEvent } from "./jobs";
 import type { Job } from "@/types";
+import { REGION_NAME, REGION_RADIUS_M } from "../region";
 
 export type CameraMode = "chase" | "far" | "cockpit";
 
@@ -43,7 +44,7 @@ interface Options {
   groundStyle?: GroundStyle;
 }
 
-const MAX_RADIUS_M = 80_467; // 50 miles around downtown St. Louis
+const MAX_RADIUS_M = REGION_RADIUS_M; // 50 miles around the region centre by default
 const MIN_SPEED = 22; // slow enough to read the pins
 const MAX_SPEED = 140;
 /** The plane is kept between these heights above the ground: below the pins' reveal range, above the streets. */
@@ -51,7 +52,7 @@ const FLOOR_AGL = 60;
 const CEILING_AGL = 760;
 const LIMIT_MARGIN = 70;
 const CRUISE_ALT = 320;
-const SPAWN = { position: new THREE.Vector3(-2600, CRUISE_ALT, 250), yaw: -Math.PI / 2 }; // west of downtown, heading east to the Arch
+const SPAWN = { position: new THREE.Vector3(-2600, CRUISE_ALT, 250), yaw: -Math.PI / 2 }; // west of the region centre, heading east towards it
 /** Time slows down while the pointer rests on a job pointer, so a moving target is easy to click. */
 const HOVER_TIME_SCALE = 0.2;
 
@@ -427,11 +428,11 @@ export class FlightGame {
     // Banked turn: lift vector tilts, so the plane turns toward the low wing.
     q.premultiply(tmp.setFromAxisAngle(AXIS_Y, -Math.sin(bank) * 0.9 * dt));
 
-    // Soft boundary: steer back toward St. Louis beyond 50 miles.
+    // Soft boundary: steer back toward the centre beyond the region radius.
     const dist = Math.hypot(this.position.x, this.position.z);
     this.warning = null;
     if (dist > MAX_RADIUS_M) {
-      this.warning = "Leaving the St. Louis area — turning back";
+      this.warning = `Leaving the ${REGION_NAME} area — turning back`;
       const toCenter = Math.atan2(-this.position.x, -this.position.z);
       const heading = Math.atan2(forward.x, forward.z);
       const diff = Math.atan2(Math.sin(toCenter - heading), Math.cos(toCenter - heading));
