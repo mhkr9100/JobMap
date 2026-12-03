@@ -79,8 +79,18 @@ const KNOWN_COMPANY_DOMAINS: [RegExp, string][] = [
   [/\bnidec\b/i, "nidec.com"],
 ];
 
+/** Hosts reserved for examples and tests (RFC 2606): never a real employer, so no logo is looked up. */
+const PLACEHOLDER_HOST = /(^|\.)(example\.(com|org|net)|example|test|invalid|localhost)$/i;
+
 /** Best-effort employer domain used for the logo on map pins. */
 export function guessCompanyDomain(company: string, applicationUrl?: string): string {
+  if (applicationUrl) {
+    try {
+      if (PLACEHOLDER_HOST.test(new URL(applicationUrl).hostname)) return "";
+    } catch {
+      // not a URL: fall through to the name-based guess
+    }
+  }
   for (const [pattern, domain] of KNOWN_COMPANY_DOMAINS) {
     if (pattern.test(company)) return domain;
   }
@@ -158,7 +168,7 @@ export function mapSupabaseJob(row: Record<string, unknown>, index: number): Job
       : workTypeRaw.toLowerCase() === "on-site"
         ? "On-site"
         : "Hybrid";
-  // The St. Louis launch intentionally excludes remote-only roles.
+  // JobMap shows work that happens at a place: remote-only roles are left out.
   if (workType === "Remote" || /\bremote\b/i.test(String(row.location_label ?? ""))) return null;
   const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 

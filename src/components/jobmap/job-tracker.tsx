@@ -5,8 +5,10 @@ import type { Feature, Polygon } from "geojson";
 import MapView from "@/components/MapView";
 import JobSidebar from "@/components/jobmap/job-sidebar";
 import LocationSearch from "@/components/LocationSearch";
-import { filterJobs, mapSupabaseJob } from "@/lib/jobs";
+import { filterJobs, isInViewport, mapSupabaseJob } from "@/lib/jobs";
 import { getCommuteArea, getCommuteBounds, isJobInCommuteArea } from "@/lib/commute";
+import { trackSignedInEvent } from "@/lib/analytics";
+import { loadRegionJobs } from "@/lib/regionJobs";
 import { supabase } from "@/lib/supabase";
 import { geocodeStartingLocation } from "@/lib/geocoder";
 import type { CommutePreferences, Job, JobSearchFilters, JobViewport, MapTarget } from "@/types";
@@ -61,10 +63,13 @@ export default function JobTracker() {
   }, []);
 
   useEffect(() => {
+    // Usage counts exist only with your own Supabase project.
+    const client = supabase;
+    if (!client) return;
     let cancelled = false;
-    void supabase.auth.getUser().then(({ data }) => {
+    void client.auth.getUser().then(({ data }) => {
       if (!cancelled && data.user && window.sessionStorage.getItem("jobmap-map-open-tracked") !== "done") {
-        void supabase.from("analytics_events").insert({ user_id: data.user.id, event_name: "map_open" });
+        void client.from("analytics_events").insert({ user_id: data.user.id, event_name: "map_open" });
         window.sessionStorage.setItem("jobmap-map-open-tracked", "done");
       }
     });
@@ -120,6 +125,13 @@ export default function JobTracker() {
     const timeout = window.setTimeout(async () => {
       setLoading(true);
       try {
+        if (!supabase) {
+          // No Supabase project: the local jobs file, narrowed to the map area.
+          const local = await loadRegionJobs();
+          if (cancelled || requestNumber !== latestRequest.current) return;
+          setFetchedJobs(local.filter((job) => isInViewport(job, queryViewport)));
+          return;
+        }
         const rows: Record<string, unknown>[] = [];
         for (let offset = 0; ; offset += PAGE_SIZE) {
           const { data, error } = await supabase
@@ -204,7 +216,7 @@ export default function JobTracker() {
   function finishLocationStart(coords: [number, number], name: string, notice?: string) {
     if (distanceFromStLouisMeters(coords) > 80_467.2) {
       setLocationPromptError(
-        "JobMap is launching in St. Louis and the surrounding 50 miles. Choose a location in that area.",
+        "This view covers St. Louis and the surrounding 50 miles. Choose a location in that area.",
       );
       return;
     }
@@ -276,7 +288,7 @@ export default function JobTracker() {
           finishLocationStart(
             randomStLouisCoords(),
             "St. Louis, MO",
-            "Your GPS is outside the 50-mile St. Louis launch zone — starting flight in St. Louis.",
+            "Your GPS is outside the 50-mile St. Louis area — starting flight in St. Louis.",
           );
         }
       },
@@ -338,11 +350,7 @@ export default function JobTracker() {
         flightStarted={!showLocationPrompt}
         onSelectJob={(job) => {
           setSelectedJobId(job.id);
-          void supabase.auth.getUser().then(({ data }) => {
-            if (data.user) {
-              void supabase.from("analytics_events").insert({ user_id: data.user.id, event_name: "job_open" });
-            }
-          });
+          void trackSignedInEvent("job_open");
         }}
         onViewportChange={setViewport}
         target={target}

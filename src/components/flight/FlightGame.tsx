@@ -8,6 +8,7 @@ import JobMiniMap from "@/components/flight/JobMiniMap";
 import type { ControlAxes, FlightGame as Game, HudState } from "@/lib/flight/engine";
 import type { JobEvent, JobPlace, JobStatus, NearbyPlace, PlaceSummary } from "@/lib/flight/jobs";
 import type { GroundStyle } from "@/lib/flight/world";
+import { REGION_NAME } from "@/lib/region";
 import { loadRegionJobs } from "@/lib/regionJobs";
 import { geocodeStartingLocation } from "@/lib/geocoder";
 import type { Job } from "@/types";
@@ -304,9 +305,9 @@ export default function FlightGame() {
     try {
       const result = await geocodeStartingLocation(place);
       if (!result) {
-        setFlyError("Could not find that place around St. Louis.");
+        setFlyError(`Could not find that place around ${REGION_NAME}.`);
       } else if (!gameRef.current?.startAt(result.coords[1], result.coords[0])) {
-        setFlyError("That is outside the 50-mile St. Louis area.");
+        setFlyError(`That is outside the ${REGION_NAME} area.`);
       } else {
         setFlyTo("");
         (document.activeElement as HTMLElement | null)?.blur();
@@ -373,7 +374,7 @@ export default function FlightGame() {
               value={flyTo}
               onChange={(e) => setFlyTo(e.target.value)}
               onKeyDown={blurOnEscape}
-              placeholder="Fly to: Clayton, WashU…"
+              placeholder="Fly to: a city or address…"
               className="w-full min-w-0 bg-transparent py-2.5 outline-none select-text placeholder:text-slate-400"
             />
             <button
@@ -394,7 +395,7 @@ export default function FlightGame() {
                 </button>
               </>
             ) : !status ? (
-              "Loading St. Louis jobs…"
+              `Loading ${REGION_NAME} jobs…`
             ) : status.totalJobs === 0 ? (
               filtering ? "No jobs match that search." : "No jobs are listed right now."
             ) : (
@@ -410,7 +411,7 @@ export default function FlightGame() {
             <MapPin className="size-3" strokeWidth={3} />
           </span>
           JobMap
-          <span className="font-medium text-white/60">St. Louis</span>
+          <span className="font-medium text-white/60">{REGION_NAME}</span>
         </p>
         <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
           <Readout label="Speed" value={Math.round(hud.speedKts * 1.151).toLocaleString()} unit="mph" />

@@ -2,8 +2,12 @@ import { supabase } from "@/lib/supabase";
 
 export type AnalyticsEvent = "sign_in" | "map_open" | "job_open" | "job_apply_click";
 
-/** Collect coarse, signed-in usage only; no user email or location is stored. */
+/**
+ * Coarse usage counts for signed-in users of your own Supabase project; no email or location is stored.
+ * Without a Supabase project this does nothing and sends nothing.
+ */
 export async function trackSignedInEvent(eventName: AnalyticsEvent): Promise<void> {
+  if (!supabase) return;
   const { data } = await supabase.auth.getUser();
   if (!data.user) return;
   const { error } = await supabase

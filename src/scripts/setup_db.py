@@ -1,15 +1,14 @@
+"""Print the SQL that creates the base `jobs` table.
 
-import os
-from supabase import create_client
+Only needed for the optional "bring your own Supabase database" setup. The files in
+supabase/migrations/ alter this table, so it has to exist before they are applied.
+Run the printed SQL once in your project's SQL editor (or with psql), then apply
+the migrations in order. This script connects to nothing and needs no keys.
 
-url = os.environ.get("SUPABASE_URL")
-key = os.environ.get("SUPABASE_ANON_KEY")
-supabase = create_client(url, key)
+Usage: python src/scripts/setup_db.py
+"""
 
-# Note: Supabase REST API doesn't allow creating tables directly for security.
-# This MUST be done in the SQL Editor of the Dashboard.
-print("SQL Command to run in Supabase Dashboard SQL Editor:")
-print("""
+BASE_SCHEMA_SQL = """
 CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE TABLE IF NOT EXISTS jobs (
@@ -26,4 +25,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 
 CREATE INDEX IF NOT EXISTS jobs_geo_idx ON jobs USING GIST (location);
-""")
+"""
+
+if __name__ == "__main__":
+    print(BASE_SCHEMA_SQL.strip())

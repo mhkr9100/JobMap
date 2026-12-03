@@ -37,7 +37,7 @@ export function mapboxImagery(token: string): ImageryProvider {
   };
 }
 
-/** The z12 tile over the Arch: one request of it tells us whether a provider (i.e. its token) works. */
+/** The z12 tile over the region centre: one request of it tells us whether a provider (i.e. its token) works. */
 export const PROBE_TILE = {
   z: 12,
   x: Math.floor(lon2tile(ORIGIN.lon, 12)),

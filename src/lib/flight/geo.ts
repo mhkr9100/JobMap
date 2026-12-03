@@ -1,10 +1,13 @@
+import { REGION_CENTER } from "../region";
+
 /**
  * Local world frame used by the whole game:
- *   +X = east, +Y = up, -Z = north (metres), origin = Gateway Arch, St. Louis.
+ *   +X = east, +Y = up, -Z = north (metres), origin = the region centre
+ *   (src/lib/region.ts; the Gateway Arch, St. Louis by default).
  *
  * Pure math only (no three.js / DOM) so it also runs in Node for tests.
  */
-export const ORIGIN = { lat: 38.6247, lon: -90.1848 };
+export const ORIGIN = { lat: REGION_CENTER.lat, lon: REGION_CENTER.lon };
 export const M_PER_DEG_LAT = 110_540;
 export const M_PER_DEG_LON = 111_320 * Math.cos((ORIGIN.lat * Math.PI) / 180);
 

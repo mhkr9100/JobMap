@@ -1,6 +1,11 @@
+import { REGION_BBOX, REGION_CENTER } from "@/lib/region";
+
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
-const STL_BBOX = "-91.14,37.904,-89.26,39.35";
-const STL_PROXIMITY = "-90.1994,38.627";
+// Searches are limited to the configured region (src/lib/region.ts).
+const SEARCH_BBOX = [REGION_BBOX.minLng, REGION_BBOX.minLat, REGION_BBOX.maxLng, REGION_BBOX.maxLat]
+  .map((value) => value.toFixed(4))
+  .join(",");
+const SEARCH_PROXIMITY = `${REGION_CENTER.lon},${REGION_CENTER.lat}`;
 
 export interface GeocodeResult {
   coords: [number, number];
@@ -15,14 +20,13 @@ export async function geocodeStartingLocation(query: string): Promise<GeocodeRes
   const trimmed = query.trim();
   if (!trimmed) return null;
 
-  // 1. Try Mapbox Geocoding v5 bounded to the 50-mile St. Louis launch region
+  // 1. Try Mapbox Geocoding v5 bounded to the region
   if (MAPBOX_TOKEN && !mapboxRejected) {
     try {
       const params = new URLSearchParams({
         access_token: MAPBOX_TOKEN,
-        bbox: STL_BBOX,
-        proximity: STL_PROXIMITY,
-        country: "us",
+        bbox: SEARCH_BBOX,
+        proximity: SEARCH_PROXIMITY,
         limit: "1",
       });
       const response = await fetch(
@@ -55,12 +59,12 @@ export async function geocodeStartingLocation(query: string): Promise<GeocodeRes
     }
   }
 
-  // 2. Fallback to ArcGIS World Geocoder bounded to St. Louis 50-mile extent (handles schools, companies, addresses, cities)
+  // 2. Fallback to the keyless ArcGIS World Geocoder bounded to the region (handles schools, companies, addresses, cities)
   try {
     const arcParams = new URLSearchParams({
       SingleLine: trimmed,
-      searchExtent: STL_BBOX,
-      location: STL_PROXIMITY,
+      searchExtent: SEARCH_BBOX,
+      location: SEARCH_PROXIMITY,
       outFields: "PlaceName,Place_addr,Addr_type,Type",
       maxLocations: "1",
       f: "json",

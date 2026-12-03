@@ -10,6 +10,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import type { FeatureCollection, Point } from "geojson";
+import { REGION_CENTER, REGION_MAP_BOUNDS } from "@/lib/region";
 
 /**
  * The jobs map: one dot per hiring workplace (sized by how many jobs it has),
@@ -23,11 +24,6 @@ import type { FeatureCollection, Point } from "geojson";
 setWorkerUrl("/maplibre-gl-worker.mjs");
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
-const ST_LOUIS: [number, number] = [-90.29, 38.64];
-const REGION: [[number, number], [number, number]] = [
-  [-91.6, 37.6],
-  [-88.8, 39.65],
-];
 
 export const PIN_COLORS = {
   place: "#2563eb",
@@ -115,11 +111,11 @@ export default function ExploreMap({ places, selectedId, hoveredId, target, onSe
       map = new MapLibreMap({
         container,
         style: STYLE_URL,
-        center: ST_LOUIS,
+        center: [REGION_CENTER.lon, REGION_CENTER.lat],
         zoom: 10.2,
         minZoom: 8,
         maxZoom: 18,
-        maxBounds: REGION,
+        maxBounds: REGION_MAP_BOUNDS,
         dragRotate: false,
         pitchWithRotate: false,
         attributionControl: { compact: true },
