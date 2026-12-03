@@ -216,7 +216,7 @@ export default function JobTracker() {
   function finishLocationStart(coords: [number, number], name: string, notice?: string) {
     if (distanceFromStLouisMeters(coords) > 80_467.2) {
       setLocationPromptError(
-        "JobMap is launching in St. Louis and the surrounding 50 miles. Choose a location in that area.",
+        "This view covers St. Louis and the surrounding 50 miles. Choose a location in that area.",
       );
       return;
     }
@@ -288,7 +288,7 @@ export default function JobTracker() {
           finishLocationStart(
             randomStLouisCoords(),
             "St. Louis, MO",
-            "Your GPS is outside the 50-mile St. Louis launch zone — starting flight in St. Louis.",
+            "Your GPS is outside the 50-mile St. Louis area — starting flight in St. Louis.",
           );
         }
       },

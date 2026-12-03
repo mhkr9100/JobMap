@@ -27,7 +27,8 @@ npx pnpm@10.28.2 install
 npx pnpm@10.28.2 dev
 ```
 
-Open http://localhost:3000. You should see 70 sample jobs in a list next to the map.
+Open http://localhost:3000 (the terminal prints another port if 3000 is taken). You should see the
+sample jobs, 70 in total, in a list next to the map; the list shows the ones in the current map view.
 
 For a production build: `npx pnpm@10.28.2 build`, then `npx pnpm@10.28.2 start`.
 
@@ -213,16 +214,20 @@ Checked on Linux with Node 22, from a fresh clone, with no environment variables
 - `/fly` starts and reports "70 jobs in 17 places".
 - `/admin` and `/map` show a note that says what they need. `/api/admin/users` answers 503 with the same explanation.
 - No request goes to Supabase from any of the four pages.
+- The four pages also open in `dev` mode.
+- With a jobs file of its own and the region set to Chicago, the titles, header, job list and the fly
+  view's job count followed; remote jobs and jobs without coordinates were left out.
 
 Known gaps:
 
 - The test machine could not reach the map tile servers. With a blank stand-in map style the job
   dots were drawn and the list followed the map view, but the real base map, the fly view's ground
-  and buildings, place search and company logos were not seen working there.
+  and buildings, place search and company logos were not seen working there. Flying itself (steering,
+  opening a pin) was not exercised either.
 - The Supabase path was not run: the SQL has not been applied to a fresh project, and the harvester,
   the workflows and the signed-in admin page were not exercised.
 - `/map` was not run with a Mapbox token, and the Google 3D Tiles option was not run with a key.
-- A region other than St. Louis was tried only as far as the page titles, header and job list.
+- A region other than St. Louis was tried only as far as described above, without a base map.
 - There is no automated test for the web app. `python -m unittest discover -s src/scripts -p "test_*.py"`
   runs the tests for the harvester's geocoding fallback.
 - The fly view needs WebGL and is steered from the keyboard.
