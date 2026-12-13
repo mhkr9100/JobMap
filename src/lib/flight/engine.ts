@@ -2,10 +2,103 @@ import * as THREE from "three";
 import { createPlane, type PlaneModel } from "./plane";
 import { createGoogleWorld, createSatelliteWorld, fromLocal, toLocal, type GroundStyle, type World } from "./world";
 import { JobLayer, type JobEvent } from "./jobs";
+import { createCar, createWalker, type GroundModel } from "./vehicles";
 import type { Job } from "@/types";
 import { REGION_NAME, REGION_RADIUS_M } from "../region";
 
 export type CameraMode = "chase" | "far" | "cockpit";
+/** How you get around: the plane, a car on the streets, or on foot. */
+export type TravelMode = "fly" | "drive" | "walk";
+/** Light and sky. */
+export type Atmosphere = "day" | "golden" | "dusk" | "night";
+
+interface AtmosphereSpec {
+  /** Sky gradient from the zenith down to the horizon. */
+  sky: [string, string, string];
+  haze: number;
+  fogNear: number;
+  fogFar: number;
+  hemiSky: number;
+  hemiGround: number;
+  hemiIntensity: number;
+  sun: number;
+  sunIntensity: number;
+  /** Sun elevation and azimuth (degrees; azimuth clockwise from north). */
+  sunElevation: number;
+  sunAzimuth: number;
+  /** Disc + glow colour painted into the sky. */
+  glow: string;
+  clouds: number;
+  /** 0..1: window lights. */
+  night: number;
+}
+
+export const ATMOSPHERES: Record<Atmosphere, AtmosphereSpec> = {
+  day: {
+    sky: ["#2a6fd0", "#78b2ec", "#d6ebf7"],
+    haze: 0xe9f1f1,
+    fogNear: 4000,
+    fogFar: 28_000,
+    hemiSky: 0xffffff,
+    hemiGround: 0x8d9a6e,
+    hemiIntensity: 1.35,
+    sun: 0xfff3e0,
+    sunIntensity: 2.3,
+    sunElevation: 55,
+    sunAzimuth: 200,
+    glow: "rgba(255,250,230,0.9)",
+    clouds: 0xffffff,
+    night: 0,
+  },
+  golden: {
+    sky: ["#3557b8", "#9aa7e0", "#ffd3a3"],
+    haze: 0xffe1c2,
+    fogNear: 3500,
+    fogFar: 26_000,
+    hemiSky: 0xc4d2ff,
+    hemiGround: 0xd8ad84,
+    hemiIntensity: 1.6,
+    sun: 0xffd9b0,
+    sunIntensity: 2.9,
+    sunElevation: 24,
+    sunAzimuth: 250,
+    glow: "rgba(255,214,150,0.95)",
+    clouds: 0xffe2c2,
+    night: 0.2,
+  },
+  dusk: {
+    sky: ["#252a66", "#8b62a8", "#ff9f7c"],
+    haze: 0xeea08c,
+    fogNear: 3000,
+    fogFar: 22_000,
+    hemiSky: 0x9ea2e6,
+    hemiGround: 0x704a5c,
+    hemiIntensity: 1.25,
+    sun: 0xff9466,
+    sunIntensity: 1.5,
+    sunElevation: 5,
+    sunAzimuth: 255,
+    glow: "rgba(255,170,120,0.95)",
+    clouds: 0xf2a6a4,
+    night: 0.75,
+  },
+  night: {
+    sky: ["#070d26", "#18244f", "#38407a"],
+    haze: 0x2a3060,
+    fogNear: 2500,
+    fogFar: 18_000,
+    hemiSky: 0x6070b8,
+    hemiGround: 0x241c30,
+    hemiIntensity: 0.85,
+    sun: 0xa8b8ff,
+    sunIntensity: 0.6,
+    sunElevation: 40,
+    sunAzimuth: 140,
+    glow: "rgba(220,228,255,0.9)",
+    clouds: 0x4b557c,
+    night: 1,
+  },
+};
 
 export interface HudState {
   speedKts: number;
@@ -19,6 +112,8 @@ export interface HudState {
   /** Flight is frozen (job card open or Space pressed). */
   holding: boolean;
   cameraMode: CameraMode;
+  travelMode: TravelMode;
+  atmosphere: Atmosphere;
   mapLabel: string;
   attribution: string;
   lat: number;
@@ -42,6 +137,7 @@ interface Options {
   /** Ids of workplaces the player has already flown over. */
   visited?: string[];
   groundStyle?: GroundStyle;
+  atmosphere?: Atmosphere;
 }
 
 const MAX_RADIUS_M = REGION_RADIUS_M; // 50 miles around the region centre by default
@@ -56,8 +152,14 @@ const SPAWN = { position: new THREE.Vector3(-2600, CRUISE_ALT, 250), yaw: -Math.
 /** Time slows down while the pointer rests on a job pointer, so a moving target is easy to click. */
 const HOVER_TIME_SCALE = 0.2;
 
-const HAZE = new THREE.Color(0xf1e9d8);
 const CLOUD_RANGE = 16_000;
+/** Ground modes: top speed (m/s), acceleration, turn rate (rad/s at full lock), eye height of the chase camera. */
+const GROUND_MODES = {
+  drive: { maxSpeed: 32, reverse: 8, accel: 9, brake: 18, turn: 1.25, camera: new THREE.Vector3(0, 3.6, 10.5), look: 2.2 },
+  walk: { maxSpeed: 5.5, reverse: 2.5, accel: 6, brake: 12, turn: 2.4, camera: new THREE.Vector3(0, 2.6, 5.2), look: 1.6 },
+} as const;
+/** Job pointers float this high above the street in the ground modes (they sit at 120 m when flying). */
+const GROUND_BADGE_ALT = 45;
 
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
@@ -81,7 +183,16 @@ export class FlightGame {
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private atmosphere: Atmosphere = "golden";
+  private sunDirection = new THREE.Vector3(0, 1, 0);
   private plane: PlaneModel;
+  private car: GroundModel;
+  private walker: GroundModel;
+  private travelMode: TravelMode = "fly";
+  /** Ground modes: signed speed (m/s) and distance travelled (for the wheel / leg animation). */
+  private groundSpeed = 0;
+  private odometer = 0;
   private world: World | null = null;
   private jobs: JobLayer;
   private clock = new THREE.Clock();
@@ -127,11 +238,13 @@ export class FlightGame {
 
     this.camera = new THREE.PerspectiveCamera(65, container.clientWidth / container.clientHeight, 1, 60_000);
 
-    this.skyTexture = createSkyTexture();
+    this.atmosphere = opts.atmosphere ?? "golden";
+    this.skyTexture = createSkyTexture(ATMOSPHERES[this.atmosphere]);
     this.scene.background = this.skyTexture;
-    this.scene.fog = new THREE.Fog(HAZE, 2500, 22_000);
+    this.scene.fog = new THREE.Fog(0xffffff, 2500, 22_000);
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7f5a, 1.4));
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x6b7f5a, 1.4);
+    this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
@@ -146,7 +259,12 @@ export class FlightGame {
 
     this.plane = createPlane();
     this.scene.add(this.plane.root);
+    this.car = createCar();
+    this.walker = createWalker();
+    this.car.root.visible = this.walker.root.visible = false;
+    this.scene.add(this.car.root, this.walker.root);
     this.addClouds();
+    this.applyAtmosphere();
 
     this.explosion = new THREE.Mesh(
       new THREE.SphereGeometry(1, 16, 12),
@@ -182,6 +300,7 @@ export class FlightGame {
     if (!world) world = createSatelliteWorld(mapboxToken, this.renderer, this.opts.groundStyle);
     this.world = world;
     this.scene.add(world.object);
+    world.setNight?.(ATMOSPHERES[this.atmosphere].night);
     this.groundY = world.baseGround ?? 0;
     this.clock.start();
     this.loop();
@@ -197,6 +316,46 @@ export class FlightGame {
 
   setJobs(jobs: Job[]) {
     this.jobs.setJobs(jobs);
+  }
+
+  /** Change the light: sky, fog, sun and window lights. */
+  setAtmosphere(atmosphere: Atmosphere) {
+    if (atmosphere === this.atmosphere) return;
+    this.atmosphere = atmosphere;
+    this.skyTexture.dispose();
+    this.skyTexture = createSkyTexture(ATMOSPHERES[atmosphere]);
+    this.scene.background = this.skyTexture;
+    this.applyAtmosphere();
+    this.emitHud();
+  }
+
+  /**
+   * Switch between flying, driving and walking. Landing puts the car or walker on the street
+   * right under the plane, facing the same way; taking off climbs from where you are.
+   */
+  setTravelMode(mode: TravelMode) {
+    if (mode === this.travelMode) return;
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.quaternion);
+    const yaw = Math.atan2(-forward.x, -forward.z);
+    const previous = this.travelMode;
+    this.travelMode = mode;
+    this.crashed = false;
+    this.crashTimer = 0;
+    (this.explosion.material as THREE.MeshBasicMaterial).opacity = 0;
+    this.snapCamera = true;
+    this.quaternion.setFromAxisAngle(AXIS_Y, yaw);
+    if (mode === "fly") {
+      this.position.y = Math.max(this.groundLevel(), 0) + CRUISE_ALT * 0.55;
+      this.speed = 50;
+      this.throttle = 0.5;
+    } else {
+      // Landing: drop to the street. Stay put when switching between the two ground modes.
+      if (previous === "fly") this.position.y = this.streetLevel();
+      this.groundSpeed = 0;
+    }
+    this.jobs.setBadgeAltitude(mode === "fly" ? null : GROUND_BADGE_ALT);
+    this.updateModelVisibility();
+    this.emitHud();
   }
 
   setJobFilter(query: string) {
@@ -268,7 +427,11 @@ export class FlightGame {
     this.throttle = 0.55;
     this.crashed = false;
     this.crashTimer = 0;
-    this.plane.root.visible = true;
+    this.groundSpeed = 0;
+    if (this.travelMode !== "fly") {
+      this.position.y = this.streetLevel();
+    }
+    this.updateModelVisibility();
     (this.explosion.material as THREE.MeshBasicMaterial).opacity = 0;
   }
 
@@ -282,6 +445,8 @@ export class FlightGame {
     this.world?.dispose();
     this.jobs.dispose();
     this.plane.dispose();
+    this.car.dispose();
+    this.walker.dispose();
     this.explosion.geometry.dispose();
     (this.explosion.material as THREE.Material).dispose();
     this.skyTexture.dispose();
@@ -355,7 +520,9 @@ export class FlightGame {
     const dt = this.holding ? 0 : this.jobs.hovering ? realDt * HOVER_TIME_SCALE : realDt;
     this.frame++;
 
-    if (this.crashed) {
+    if (this.travelMode !== "fly") {
+      this.moveOnGround(dt);
+    } else if (this.crashed) {
       this.crashTimer += dt;
       const m = this.explosion.material as THREE.MeshBasicMaterial;
       this.explosion.scale.setScalar(3 + this.crashTimer * 14);
@@ -368,11 +535,15 @@ export class FlightGame {
     this.plane.root.position.copy(this.position);
     this.plane.root.quaternion.copy(this.quaternion);
     this.plane.propeller.rotation.z += dt * (20 + this.throttle * 60);
+    for (const model of [this.car, this.walker]) {
+      model.root.position.copy(this.position);
+      model.root.quaternion.copy(this.quaternion);
+    }
 
     this.updateCamera(realDt);
 
-    // Keep the shadow camera tight around the plane.
-    this.sun.position.set(this.position.x + 300, this.position.y + 600, this.position.z + 200);
+    // Keep the shadow camera tight around the plane, lit from the atmosphere's sun direction.
+    this.sun.position.copy(this.sunDirection).multiplyScalar(700).add(this.position);
     this.sun.target.position.copy(this.position);
 
     if (this.frame % 30 === 0) this.wrapClouds();
@@ -472,6 +643,95 @@ export class FlightGame {
     return this.world?.baseGround ?? this.groundY;
   }
 
+  /** Street height under (x, z): flat ground for tile worlds, else the last ground raycast. */
+  private streetLevel(): number {
+    if (this.world?.baseGround != null) return this.world.baseGround;
+    if (this.world) {
+      this.raycaster.set(new THREE.Vector3(this.position.x, this.position.y + 50, this.position.z), new THREE.Vector3(0, -1, 0));
+      this.raycaster.far = 8000;
+      const hit = this.raycaster.intersectObjects(this.world.colliders, true)[0];
+      if (hit) return hit.point.y;
+    }
+    return 0;
+  }
+
+  /** Driving and walking: throttle / brake on W S (or ↑ ↓), steer with A D (or ← →); walls stop you. */
+  private moveOnGround(dt: number) {
+    if (this.travelMode === "fly" || dt === 0) return;
+    const spec = GROUND_MODES[this.travelMode];
+    const input = this.axes();
+    const push = THREE.MathUtils.clamp(input.throttle + input.pitch, -1, 1);
+    const steer = THREE.MathUtils.clamp(input.roll + input.yaw, -1, 1);
+
+    if (push > 0) this.groundSpeed += (this.groundSpeed < 0 ? spec.brake : spec.accel) * push * dt;
+    else if (push < 0) this.groundSpeed += (this.groundSpeed > 0 ? spec.brake : spec.accel) * push * dt;
+    else this.groundSpeed -= Math.sign(this.groundSpeed) * Math.min(Math.abs(this.groundSpeed), spec.accel * 0.6 * dt);
+    this.groundSpeed = THREE.MathUtils.clamp(this.groundSpeed, -spec.reverse, spec.maxSpeed);
+
+    // Cars turn with speed (and reverse steering backwards); walkers can turn on the spot.
+    const grip = this.travelMode === "drive" ? THREE.MathUtils.clamp(Math.abs(this.groundSpeed) / 6, 0, 1) * Math.sign(this.groundSpeed || 1) : 1;
+    this.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(AXIS_Y, -steer * spec.turn * grip * dt));
+    this.quaternion.normalize();
+
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.quaternion);
+    const step = this.groundSpeed * dt;
+    if (this.world && Math.abs(step) > 0) {
+      const dir = forward.clone().multiplyScalar(Math.sign(step));
+      this.raycaster.set(new THREE.Vector3(this.position.x, this.position.y + 1, this.position.z), dir);
+      this.raycaster.far = Math.abs(step) + (this.travelMode === "drive" ? 2.4 : 0.6);
+      if (this.raycaster.intersectObjects(this.world.colliders, true)[0]) {
+        this.groundSpeed = 0;
+        return;
+      }
+    }
+    this.position.addScaledVector(forward, step);
+
+    // Stay inside the region.
+    const dist = Math.hypot(this.position.x, this.position.z);
+    this.warning = null;
+    if (dist > MAX_RADIUS_M) {
+      this.warning = `That's the edge of the ${REGION_NAME} area`;
+      this.position.multiplyScalar(MAX_RADIUS_M / dist);
+    }
+    if (this.frame % 3 === 0 || this.world?.baseGround != null) this.position.y = this.streetLevel();
+    this.groundY = this.position.y;
+
+    this.odometer += step;
+    const model = this.travelMode === "drive" ? this.car : this.walker;
+    if (this.travelMode === "drive") {
+      for (const wheel of model.parts) wheel.rotation.x -= step / 0.42;
+    } else {
+      const swing = Math.sin(this.odometer * 2.2) * Math.min(1, Math.abs(this.groundSpeed) / 2) * 0.6;
+      model.parts[0].rotation.x = swing;
+      model.parts[1].rotation.x = -swing;
+    }
+  }
+
+  private updateModelVisibility() {
+    const ground = this.travelMode !== "fly";
+    this.plane.root.visible = !ground && !this.crashed && this.cameraMode !== "cockpit";
+    this.car.root.visible = this.travelMode === "drive";
+    this.walker.root.visible = this.travelMode === "walk";
+  }
+
+  private applyAtmosphere() {
+    const spec = ATMOSPHERES[this.atmosphere];
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.set(spec.haze);
+    fog.near = spec.fogNear;
+    fog.far = spec.fogFar;
+    this.hemi.color.set(spec.hemiSky);
+    this.hemi.groundColor.set(spec.hemiGround);
+    this.hemi.intensity = spec.hemiIntensity;
+    this.sun.color.set(spec.sun);
+    this.sun.intensity = spec.sunIntensity;
+    const el = THREE.MathUtils.degToRad(Math.max(spec.sunElevation, 8));
+    const az = THREE.MathUtils.degToRad(spec.sunAzimuth);
+    this.sunDirection.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+    this.cloudMaterial?.color.set(spec.clouds);
+    this.world?.setNight?.(spec.night);
+  }
+
   private crash() {
     if (this.crashed) return;
     this.crashed = true;
@@ -484,6 +744,27 @@ export class FlightGame {
   private updateCamera(dt: number) {
     const q = this.quaternion;
     const cam = this.camera;
+    if (this.travelMode !== "fly") {
+      const spec = GROUND_MODES[this.travelMode];
+      const desired = spec.camera.clone().applyQuaternion(q).add(this.position);
+      // Keep the camera out of the street and, roughly, out of walls (pull in toward the vehicle).
+      desired.y = Math.max(desired.y, this.position.y + 1.2);
+      if (this.world) {
+        const toCam = desired.clone().sub(this.position);
+        const length = toCam.length();
+        this.raycaster.set(new THREE.Vector3(this.position.x, this.position.y + 1.5, this.position.z), toCam.normalize());
+        this.raycaster.far = length;
+        const hit = this.raycaster.intersectObjects(this.world.colliders, true)[0];
+        if (hit) desired.copy(this.position).addScaledVector(toCam, Math.max(1.5, hit.distance - 0.6)).setY(desired.y);
+      }
+      const k = this.snapCamera ? 1 : 1 - Math.exp(-8 * dt);
+      this.snapCamera = false;
+      cam.position.lerp(desired, k);
+      cam.up.set(0, 1, 0);
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+      cam.lookAt(forward.multiplyScalar(8).add(this.position).setY(this.position.y + spec.look));
+      return;
+    }
     if (this.cameraMode === "cockpit") {
       this.plane.root.visible = false;
       cam.position.copy(new THREE.Vector3(0, 1.2, -1.2).applyQuaternion(q).add(this.position));
@@ -518,8 +799,8 @@ export class FlightGame {
     const heading = this.headingDeg();
     const { lat, lon } = fromLocal(this.position.x, this.position.z);
     this.opts.onHud({
-      speedKts: this.speed * 1.944,
-      altitudeFt: Math.max(0, (this.position.y - this.groundLevel()) * 3.281),
+      speedKts: (this.travelMode === "fly" ? this.speed : Math.abs(this.groundSpeed)) * 1.944,
+      altitudeFt: this.travelMode === "fly" ? Math.max(0, (this.position.y - this.groundLevel()) * 3.281) : 0,
       minAltitudeFt: FLOOR_AGL * 3.281,
       maxAltitudeFt: CEILING_AGL * 3.281,
       headingDeg: heading,
@@ -527,6 +808,8 @@ export class FlightGame {
       crashed: this.crashed,
       holding: this.holding,
       cameraMode: this.cameraMode,
+      travelMode: this.travelMode,
+      atmosphere: this.atmosphere,
       mapLabel: this.world?.label ?? "Loading map…",
       attribution: this.world?.attribution ?? "",
       lat,
@@ -583,22 +866,44 @@ export class FlightGame {
   }
 }
 
-/** Warm haze at the horizon rising into deep blue: an equirectangular gradient used as the sky. */
-function createSkyTexture(): THREE.Texture {
+/**
+ * The sky: an equirectangular gradient from the zenith to a hazy horizon, with a soft sun
+ * (or moon) glow painted where the light comes from.
+ */
+function createSkyTexture(spec: AtmosphereSpec): THREE.Texture {
   const canvas = document.createElement("canvas");
-  canvas.width = 8;
+  canvas.width = 1024;
   canvas.height = 512;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    const haze = `#${HAZE.getHexString()}`;
+    const haze = `#${new THREE.Color(spec.haze).getHexString()}`;
+    const [top, middle, horizon] = spec.sky;
     const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    gradient.addColorStop(0, "#1f6fd1");
-    gradient.addColorStop(0.3, "#4d9be6");
-    gradient.addColorStop(0.44, "#a9d4f5");
+    gradient.addColorStop(0, top);
+    gradient.addColorStop(0.3, middle);
+    gradient.addColorStop(0.47, horizon);
     gradient.addColorStop(0.5, haze);
     gradient.addColorStop(1, haze);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Where the sun sits in three.js' equirectangular mapping: u from atan2(z, x), v from the elevation.
+    const el = THREE.MathUtils.degToRad(spec.sunElevation);
+    const az = THREE.MathUtils.degToRad(spec.sunAzimuth);
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    const u = Math.atan2(dir.z, dir.x) / (2 * Math.PI) + 0.5;
+    const v = Math.asin(dir.y) / Math.PI + 0.5;
+    const cx = u * canvas.width;
+    const cy = (1 - v) * canvas.height;
+    for (const offset of [-canvas.width, 0, canvas.width]) {
+      const glow = ctx.createRadialGradient(cx + offset, cy, 0, cx + offset, cy, 180);
+      glow.addColorStop(0, spec.glow);
+      glow.addColorStop(0.08, spec.glow);
+      glow.addColorStop(0.1, spec.glow.replace(/[\d.]+\)$/, "0.45)"));
+      glow.addColorStop(1, spec.glow.replace(/[\d.]+\)$/, "0)"));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

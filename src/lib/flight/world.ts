@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { BUILDINGS_ATTRIBUTION, createBuildingStreamer, type BuildingStats } from "./buildingStreamer";
 import { ORIGIN, fromLocal, lat2tile, lon2tile, tile2lat, tile2lon, toLocal } from "./geo";
 import { ESRI_IMAGERY, ESRI_STREETS, mapboxImagery, probeImagery, type ImageryProvider } from "./imagery";
+import { ILLUSTRATED_ATTRIBUTION, createIllustratedGround } from "./illustratedGround";
 
 /**
  * Local world frame used by the whole game:
@@ -15,8 +16,12 @@ export { ORIGIN, toLocal, fromLocal };
  */
 const ORIGIN_ELLIPSOID_HEIGHT = 100;
 
-/** What the ground is painted with: a drawn street map or satellite photos. */
-export type GroundStyle = "map" | "satellite";
+/**
+ * What the ground is painted with: the illustrated map drawn from vector tiles (default),
+ * the Esri street map, or satellite photos.
+ */
+export type GroundStyle = "illustrated" | "map" | "satellite";
+export const GROUND_STYLES: GroundStyle[] = ["illustrated", "satellite", "map"];
 
 export interface World {
   /** Human readable map source, e.g. "Google Photorealistic 3D". */
@@ -29,15 +34,17 @@ export interface World {
   baseGround: number | null;
   update(camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer, focus: THREE.Vector3): void;
   dispose(): void;
-  /** Switch between the street map and satellite photos (tile worlds only). */
+  /** Switch between the illustrated map, the street map and satellite photos (tile worlds only). */
   setGroundStyle?(style: GroundStyle): void;
+  /** 0 = day, 1 = night: lit windows (tile worlds only). */
+  setNight?(night: number): void;
   /** Streaming diagnostics (satellite world only): building tiles/triangles and per-frame build cost. */
   stats?(): WorldStats;
 }
 
 export interface WorldStats extends BuildingStats {
   /** Imagery provider in use, or null while the Mapbox token is still being checked. */
-  imagery: ImageryProvider["id"] | null;
+  imagery: ImageryProvider["id"] | "illustrated" | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -108,6 +115,8 @@ interface GroundTile {
   /** Texture request issued (tiles made before the provider is known wait). */
   requested: boolean;
   disposed: boolean;
+  /** Cancels a queued illustrated drawing. */
+  cancel?: () => void;
 }
 
 interface TileLayer {
@@ -121,7 +130,7 @@ interface TileLayer {
 export function createSatelliteWorld(
   mapboxToken: string,
   renderer: THREE.WebGLRenderer,
-  initialStyle: GroundStyle = "map",
+  initialStyle: GroundStyle = "illustrated",
 ): World {
   const root = new THREE.Group();
   const loader = new THREE.TextureLoader();
@@ -146,12 +155,18 @@ export function createSatelliteWorld(
   /** Null until the Mapbox token has been probed; satellite tiles wait meanwhile. */
   let satellite: ImageryProvider | null = mapbox ? null : ESRI_IMAGERY;
   let mapboxUsable = false;
-  const current = (): ImageryProvider | null => (style === "map" ? ESRI_STREETS : satellite);
+  const current = (): ImageryProvider | null => (style === "map" ? ESRI_STREETS : style === "satellite" ? satellite : null);
+  const illustrated = createIllustratedGround();
   /** Providers that actually delivered a texture (per-tile fallback can mix them). */
   const delivered = new Set<ImageryProvider>();
 
   /** HUD text for what is really on screen: the providers that delivered tiles, else the chosen one. */
   const describe = () => {
+    if (style === "illustrated") {
+      world.label = "Illustrated map + OSM buildings";
+      world.attribution = `${ILLUSTRATED_ATTRIBUTION} · ${BUILDINGS_ATTRIBUTION}`;
+      return;
+    }
     const provider = current();
     const used = [...delivered].sort((a, b) => Number(b === provider) - Number(a === provider));
     const sources = used.length ? used : provider ? [provider] : [];
@@ -170,12 +185,7 @@ export function createSatelliteWorld(
       from.url(tile.z, tile.x, tile.y),
       (texture) => {
         if (tile.disposed || requestedIn !== epoch) return texture.dispose();
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = anisotropy;
-        tile.material.map?.dispose();
-        tile.material.map = texture;
-        tile.material.color.set(0xffffff);
-        tile.material.needsUpdate = true;
+        applyTexture(tile, texture);
         if (!delivered.has(from)) {
           delivered.add(from);
           describe();
@@ -195,6 +205,41 @@ export function createSatelliteWorld(
     );
   };
 
+  const applyTexture = (tile: GroundTile, texture: THREE.Texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = anisotropy;
+    tile.material.map?.dispose();
+    tile.material.map = texture;
+    tile.material.color.set(0xffffff);
+    tile.material.needsUpdate = true;
+  };
+
+  /** Ask for the tile's picture in the current style. */
+  const requestGround = (tile: GroundTile) => {
+    tile.cancel?.();
+    tile.cancel = undefined;
+    if (style !== "illustrated") {
+      const provider = current();
+      if (provider) requestTexture(tile, provider, false);
+      return;
+    }
+    tile.requested = true;
+    const requestedIn = epoch;
+    tile.cancel = illustrated.request(tile.z, tile.x, tile.y, tile.z <= 12 ? 256 : 512, (image) => {
+      if (!image) return;
+      if (tile.disposed || requestedIn !== epoch) {
+        if ("close" in image) image.close();
+        return;
+      }
+      const texture = new THREE.Texture(image as TexImageSource as HTMLCanvasElement);
+      // ImageBitmaps arrive already flipped (see illustratedGround); a plain canvas is flipped on upload.
+      texture.flipY = !("close" in image);
+      texture.needsUpdate = true;
+      if ("close" in image) texture.onUpdate = () => image.close();
+      applyTexture(tile, texture);
+    });
+  };
+
   const makeTile = (z: number, x: number, y: number, height: number): GroundTile => {
     const west = tile2lon(x, z);
     const east = tile2lon(x + 1, z);
@@ -206,18 +251,18 @@ export function createSatelliteWorld(
     const d = se.z - nw.z;
     const geo = new THREE.PlaneGeometry(w, d);
     geo.rotateX(-Math.PI / 2);
-    const material = new THREE.MeshLambertMaterial({ color: 0x6b7f5a });
+    const material = new THREE.MeshLambertMaterial({ color: style === "illustrated" ? 0xefe2c4 : 0x6b7f5a });
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(nw.x + w / 2, height, nw.z + d / 2);
     mesh.receiveShadow = true;
     const tile: GroundTile = { mesh, material, z, x, y, requested: false, disposed: false };
-    const provider = current();
-    if (provider) requestTexture(tile, provider, false);
+    requestGround(tile);
     return tile;
   };
 
   const disposeTile = (tile: GroundTile) => {
     tile.disposed = true;
+    tile.cancel?.();
     root.remove(tile.mesh);
     tile.mesh.geometry.dispose();
     tile.material.map?.dispose();
@@ -255,7 +300,7 @@ export function createSatelliteWorld(
 
   // ---- OpenStreetMap buildings, streamed around the plane (extruded, one merged mesh per tile) ----
   const buildings = createBuildingStreamer();
-  root.add(buildings.group);
+  root.add(buildings.group, buildings.trees);
 
   const world: World = {
     label: "",
@@ -266,29 +311,32 @@ export function createSatelliteWorld(
     update(_camera, _renderer, focus) {
       for (const layer of layers) updateLayer(layer, focus);
       buildings.update(focus);
+      illustrated.pump(performance.now() + 4);
     },
     dispose() {
       disposed = true;
       abort.abort();
       for (const layer of layers) for (const tile of layer.tiles.values()) disposeTile(tile);
       buildings.dispose();
+      illustrated.dispose();
     },
     setGroundStyle(next) {
       if (next === style) return;
       style = next;
       epoch++;
       delivered.clear();
-      const provider = current();
       // Tiles keep their old picture until the new one arrives, so the ground never flashes blank.
-      for (const layer of layers) {
+      // Nearest layers first, so the ground under the plane changes first.
+      for (const layer of [...layers].reverse()) {
         for (const tile of layer.tiles.values()) {
           tile.requested = false;
-          if (provider) requestTexture(tile, provider, false);
+          requestGround(tile);
         }
       }
       describe();
     },
-    stats: () => ({ ...buildings.stats(), imagery: current()?.id ?? null }),
+    setNight: (night) => buildings.setNight(night),
+    stats: () => ({ ...buildings.stats(), imagery: style === "illustrated" ? "illustrated" : (current()?.id ?? null) }),
   };
   describe();
 
@@ -301,9 +349,8 @@ export function createSatelliteWorld(
       if (!ok) console.warn("Mapbox satellite imagery unavailable (invalid token?), using Esri World Imagery");
       describe();
       // Satellite tiles created while the probe was in flight now get their imagery from the right provider.
-      const provider = current();
       for (const layer of layers) {
-        for (const tile of layer.tiles.values()) if (!tile.requested && provider) requestTexture(tile, provider, false);
+        for (const tile of layer.tiles.values()) if (!tile.requested) requestGround(tile);
       }
     });
   }

@@ -471,7 +471,7 @@ export default function JobExplorer() {
           title="Explore these jobs from the air"
           className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
         >
-          <Plane className="size-4" /> <span className="hidden sm:inline">Fly over</span>
+          <Plane className="size-4" /> <span className="hidden sm:inline">3D city</span>
         </Link>
       </header>
 

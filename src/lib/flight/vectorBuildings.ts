@@ -350,12 +350,30 @@ function hash32(n: number): number {
   return (n ^ (n >>> 16)) >>> 0;
 }
 
-/** Subtle per-building variation: brightness 0.84–1 with a slight warm/cool shift. Multiplies the material colour. */
+/**
+ * Illustrated-city palette: warm creams, peaches, terracotta and a few cool accents,
+ * picked per building (multiplies the material colour, which is white).
+ */
+const PALETTE: readonly [number, number, number][] = [
+  [0.96, 0.91, 0.82], // cream
+  [0.97, 0.88, 0.76], // warm cream
+  [0.95, 0.8, 0.66], // peach
+  [0.9, 0.66, 0.53], // terracotta
+  [0.84, 0.58, 0.48], // brick
+  [0.92, 0.84, 0.67], // sand
+  [0.78, 0.84, 0.74], // sage
+  [0.71, 0.82, 0.85], // sky teal
+  [0.8, 0.77, 0.88], // lavender
+  [0.98, 0.96, 0.92], // white
+  [0.66, 0.73, 0.84], // slate blue
+  [0.97, 0.85, 0.62], // butter
+];
+
 export function buildingTint(seed: number): [number, number, number] {
   const h = hash32(seed);
-  const value = 0.84 + 0.16 * ((h & 0xff) / 255);
-  const warm = ((h >>> 8) & 0xff) / 255 - 0.5;
-  return [Math.min(1, value * (1 + 0.04 * warm)), value, Math.min(1, value * (1 - 0.06 * warm))];
+  const [r, g, b] = PALETTE[h % PALETTE.length];
+  const value = 0.92 + 0.08 * (((h >>> 8) & 0xff) / 255);
+  return [r * value, g * value, b * value];
 }
 
 // ---------------------------------------------------------------------------

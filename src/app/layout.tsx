@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { Barlow_Condensed, Geist } from "next/font/google";
 import { REGION_NAME } from "@/lib/region";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
+/** Condensed display face for the fly view's HUD and posting boards. */
+const display = Barlow_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], style: ["normal", "italic"], variable: "--font-display" });
 
 export const metadata: Metadata = {
   title: `JobMap — ${REGION_NAME} jobs on a map`,
@@ -25,7 +27,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${geist.variable} font-sans`}>{children}</body>
+      <body className={`${geist.variable} ${display.variable} font-sans`}>{children}</body>
     </html>
   );
 }

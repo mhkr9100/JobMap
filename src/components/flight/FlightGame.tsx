@@ -2,19 +2,47 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Keyboard, Layers, Map as MapIcon, MapPin, Minus, Navigation, Pause, Play, Plus, Search } from "lucide-react";
+import {
+  Car,
+  ChevronDown,
+  Footprints,
+  Keyboard,
+  Layers,
+  Map as MapIcon,
+  MapPin,
+  Minus,
+  Moon,
+  Navigation,
+  Pause,
+  Plane,
+  Play,
+  Plus,
+  Search,
+  Sun,
+  Sunset,
+  X,
+} from "lucide-react";
 import PlaceCard from "@/components/jobs/PlaceCard";
 import JobMiniMap from "@/components/flight/JobMiniMap";
-import type { ControlAxes, FlightGame as Game, HudState } from "@/lib/flight/engine";
+import type { Atmosphere, ControlAxes, FlightGame as Game, HudState, TravelMode } from "@/lib/flight/engine";
 import type { JobEvent, JobPlace, JobStatus, NearbyPlace, PlaceSummary } from "@/lib/flight/jobs";
-import type { GroundStyle } from "@/lib/flight/world";
+import { GROUND_STYLES, type GroundStyle } from "@/lib/flight/world";
 import { REGION_NAME } from "@/lib/region";
 import { loadRegionJobs } from "@/lib/regionJobs";
 import { geocodeStartingLocation } from "@/lib/geocoder";
 import type { Job } from "@/types";
 
 const VISITED_KEY = "jobmap-flight-visited-v1";
-const GROUND_KEY = "jobmap-flight-ground-v1";
+const GROUND_KEY = "jobmap-flight-ground-v2";
+const ATMOSPHERE_KEY = "jobmap-flight-light-v1";
+const ATMOSPHERES: Atmosphere[] = ["golden", "dusk", "night", "day"];
+const ATMOSPHERE_LABEL: Record<Atmosphere, string> = { day: "Day", golden: "Golden hour", dusk: "Dusk", night: "Night" };
+const GROUND_LABEL: Record<GroundStyle, string> = { illustrated: "Illustrated map", satellite: "Satellite", map: "Street map" };
+const TRAVEL_MODES: { mode: TravelMode; label: string; Icon: typeof Plane; key: string }[] = [
+  { mode: "fly", label: "Fly", Icon: Plane, key: "1" },
+  { mode: "drive", label: "Drive", Icon: Car, key: "2" },
+  { mode: "walk", label: "Walk", Icon: Footprints, key: "3" },
+];
 
 const INITIAL_HUD: HudState = {
   speedKts: 0,
@@ -26,6 +54,8 @@ const INITIAL_HUD: HudState = {
   crashed: false,
   holding: false,
   cameraMode: "chase",
+  travelMode: "fly",
+  atmosphere: "golden",
   mapLabel: "Loading map…",
   attribution: "",
   lat: 0,
@@ -33,7 +63,6 @@ const INITIAL_HUD: HudState = {
   warning: null,
 };
 
-const CARDINALS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const CONTROLS: [string[], string][] = [
   [["↑", "↓"], "Nose up / down"],
   [["←", "→"], "Bank"],
@@ -43,7 +72,19 @@ const CONTROLS: [string[], string][] = [
   [["Space"], "Hold"],
   [["C"], "Camera"],
   [["M"], "Map of all jobs"],
+  [["1", "2", "3"], "Fly / drive / walk"],
+  [["T"], "Light"],
   [["R"], "Reset"],
+];
+const GROUND_CONTROLS: [string[], string][] = [
+  [["W", "S"], "Go / brake, reverse"],
+  [["A", "D"], "Turn"],
+  [["E"], "Nearest jobs"],
+  [["Space"], "Pause"],
+  [["M"], "Map of all jobs"],
+  [["1", "2", "3"], "Fly / drive / walk"],
+  [["T"], "Light"],
+  [["R"], "Back on the street"],
 ];
 
 function readVisited(): string[] {
@@ -57,10 +98,104 @@ function readVisited(): string[] {
 
 function readGroundStyle(): GroundStyle {
   try {
-    return window.localStorage.getItem(GROUND_KEY) === "satellite" ? "satellite" : "map";
+    const stored = window.localStorage.getItem(GROUND_KEY);
+    return GROUND_STYLES.find((style) => style === stored) ?? "illustrated";
   } catch {
-    return "map";
+    return "illustrated";
   }
+}
+
+function readAtmosphere(): Atmosphere {
+  try {
+    const stored = window.localStorage.getItem(ATMOSPHERE_KEY);
+    return ATMOSPHERES.find((a) => a === stored) ?? "golden";
+  } catch {
+    return "golden";
+  }
+}
+
+function store(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Private mode: the choice just is not remembered.
+  }
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="min-w-5 rounded-md border border-[#fff8ea]/30 bg-[#1c2440]/70 px-1.5 py-0.5 text-center font-sans text-[10px] font-bold text-[#fff8ea]">
+      {children}
+    </kbd>
+  );
+}
+
+function RoundButton({ title, onClick, active = false, children }: { title: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+      className={`jf-panel flex size-11 items-center justify-center rounded-full transition hover:bg-[#ff6b3d] ${active ? "bg-[#ff6b3d]" : ""}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Big italic number with a segmented bar under it. */
+function Gauge({ label, value, unit, fraction }: { label: string; value: number; unit: string; fraction: number }) {
+  const lit = Math.round(Math.min(1, Math.max(0, fraction)) * 10);
+  return (
+    <div className="text-[#fff8ea] drop-shadow-[0_2px_4px_rgb(10_12_30/60%)]">
+      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#fff8ea]/80">{label}</p>
+      <p className="jf-display flex items-baseline gap-1 text-5xl font-extrabold italic leading-none tabular-nums">
+        {value.toLocaleString()} <span className="text-sm font-bold not-italic">{unit}</span>
+      </p>
+      <div className="mt-1.5 flex gap-0.5">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className={`h-1 w-2.5 rounded-full ${i < lit ? "bg-[#ff9b5c]" : "bg-[#fff8ea]/30"}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const TAPE_LABELS: [number, string][] = [
+  [0, "N"],
+  [45, "NE"],
+  [90, "E"],
+  [135, "SE"],
+  [180, "S"],
+  [225, "SW"],
+  [270, "W"],
+  [315, "NW"],
+];
+
+/** A compass strip: ±60° around the heading, ticks every 5°, the heading under the marker. */
+function Compass({ heading }: { heading: number }) {
+  const span = 60;
+  const ticks: { deg: number; offset: number }[] = [];
+  const start = Math.ceil((heading - span) / 5) * 5;
+  for (let d = start; d <= heading + span; d += 5) ticks.push({ deg: ((d % 360) + 360) % 360, offset: (d - heading) / span });
+  return (
+    <div className="pointer-events-none relative h-11 w-[min(70vw,22rem)] select-none drop-shadow-[0_1px_2px_rgb(10_12_30/70%)]" aria-hidden>
+      {ticks.map(({ deg, offset }) => {
+        const label = TAPE_LABELS.find(([d]) => d === deg)?.[1];
+        return (
+          <span key={`${deg}-${offset.toFixed(2)}`} className="absolute top-0 flex -translate-x-1/2 flex-col items-center" style={{ left: `${50 + offset * 50}%`, opacity: 1 - Math.abs(offset) * 0.7 }}>
+            <span className="h-3 text-[10px] font-bold leading-none text-[#fff8ea]">{label ?? ""}</span>
+            <span className={`mt-0.5 w-px bg-[#fff8ea] ${label ? "h-3" : deg % 15 === 0 ? "h-2" : "h-1"}`} />
+          </span>
+        );
+      })}
+      <span className="absolute left-1/2 top-[1.6rem] -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[#ff9b5c]" />
+      <span className="jf-display absolute left-1/2 top-[2.05rem] -translate-x-1/2 text-sm font-extrabold italic leading-none tabular-nums text-[#fff8ea]">
+        {Math.round(heading) % 360}°
+      </span>
+    </div>
+  );
 }
 
 function jobsLabel(n: number): string {
@@ -105,17 +240,6 @@ function HoldButton({
   );
 }
 
-function Readout({ label, value, unit }: { label: string; value: string; unit: string }) {
-  return (
-    <div>
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-white/55">{label}</dt>
-      <dd className="text-lg font-bold leading-tight tabular-nums">
-        {value} <span className="text-[11px] font-medium text-white/60">{unit}</span>
-      </dd>
-    </div>
-  );
-}
-
 /** One click changes the power by a clear step; holding keeps changing it. */
 function ThrottleButton({ direction, game }: { direction: 1 | -1; game: React.RefObject<Game | null> }) {
   const holdTimer = useRef<number | undefined>(undefined);
@@ -137,7 +261,7 @@ function ThrottleButton({ direction, game }: { direction: 1 | -1; game: React.Re
       onPointerCancel={release}
       onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
-      className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 transition hover:bg-white/25 active:bg-amber-400 active:text-slate-950"
+      className="jf-panel flex size-7 shrink-0 items-center justify-center rounded-lg transition hover:bg-[#ff6b3d] active:bg-[#ff6b3d]"
     >
       {direction > 0 ? <Plus className="size-4" /> : <Minus className="size-4" />}
     </button>
@@ -168,8 +292,12 @@ export default function FlightGame() {
   const [places, setPlaces] = useState<PlaceSummary[]>([]);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const [mapExpanded, setMapExpanded] = useState(false);
-  const [groundStyle, setGroundStyle] = useState<GroundStyle>("map");
+  const [groundStyle, setGroundStyle] = useState<GroundStyle>("illustrated");
+  const [atmosphere, setAtmosphere] = useState<Atmosphere>("golden");
+  const [placeOpen, setPlaceOpen] = useState(false);
   const [showControls, setShowControls] = useState(false);
+  const cycleAtmosphereRef = useRef<() => void>(() => {});
+  const cycleGroundRef = useRef<() => void>(() => {});
   const overlayRef = useRef({ mapExpanded, cardOpen: false });
   overlayRef.current = { mapExpanded, cardOpen: selected !== null };
 
@@ -209,13 +337,14 @@ export default function FlightGame() {
           onJobEvent,
           visited: readVisited(),
           groundStyle: readGroundStyle(),
+          atmosphere: readAtmosphere(),
         });
         gameRef.current = game;
         if (jobsRef.current) game.setJobs(jobsRef.current);
         game.setJobFilter(queryRef.current);
         const started = game;
         return game.start().then(() => {
-          // Arriving from the jobs map ("Fly over" / "Fly here"): take off next to that spot.
+          // Arriving from the jobs map ("3D city" / "Fly here"): take off next to that spot.
           const params = new URLSearchParams(window.location.search);
           const lat = Number(params.get("lat"));
           const lon = Number(params.get("lon"));
@@ -234,6 +363,7 @@ export default function FlightGame() {
   useEffect(() => {
     setVisited(new Set(readVisited()));
     setGroundStyle(readGroundStyle());
+    setAtmosphere(readAtmosphere());
     const q = new URLSearchParams(window.location.search).get("q");
     if (q) setQuery(q);
   }, []);
@@ -248,7 +378,14 @@ export default function FlightGame() {
     const onKeyDown = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key.toLowerCase() === "m") setMapExpanded((open) => !open);
+      const key = e.key.toLowerCase();
+      if (key === "m") setMapExpanded((open) => !open);
+      if (key === "1") gameRef.current?.setTravelMode("fly");
+      if (key === "2") gameRef.current?.setTravelMode("drive");
+      if (key === "3") gameRef.current?.setTravelMode("walk");
+      if (key === "t") cycleAtmosphereRef.current();
+      if (key === "g") cycleGroundRef.current();
+      if (key === "?") setShowControls((open) => !open);
       // With a job card open, Esc closes the card first (handled by the game).
       if (e.key === "Escape" && overlayRef.current.mapExpanded && !overlayRef.current.cardOpen) setMapExpanded(false);
     };
@@ -317,30 +454,51 @@ export default function FlightGame() {
     }
   }
 
-  function toggleGroundStyle() {
-    const next: GroundStyle = groundStyle === "map" ? "satellite" : "map";
+  function cycleGroundStyle() {
+    const next = GROUND_STYLES[(GROUND_STYLES.indexOf(groundStyle) + 1) % GROUND_STYLES.length];
     setGroundStyle(next);
     gameRef.current?.setGroundStyle(next);
-    try {
-      window.localStorage.setItem(GROUND_KEY, next);
-    } catch {
-      // Private mode: the choice just is not remembered.
-    }
+    store(GROUND_KEY, next);
   }
 
+  function cycleAtmosphere() {
+    const next = ATMOSPHERES[(ATMOSPHERES.indexOf(atmosphere) + 1) % ATMOSPHERES.length];
+    setAtmosphere(next);
+    gameRef.current?.setAtmosphere(next);
+    store(ATMOSPHERE_KEY, next);
+  }
+  cycleAtmosphereRef.current = cycleAtmosphere;
+  cycleGroundRef.current = cycleGroundStyle;
+
   const heading = Math.round(hud.headingDeg) % 360;
-  const heightRange = Math.max(1, hud.maxAltitudeFt - hud.minAltitudeFt);
-  const heightFraction = Math.min(1, Math.max(0, (hud.altitudeFt - hud.minAltitudeFt) / heightRange));
-  const atHeightLimit = heightFraction < 0.01 || heightFraction > 0.99;
   const filtering = query.trim().length > 0;
   const target: NearbyPlace | null = status?.target ?? null;
+  const flying = hud.travelMode === "fly";
+  const speedMph = Math.round(hud.speedKts * 1.151);
+  const maxSpeedMph = flying ? 350 : hud.travelMode === "drive" ? 72 : 13;
   const blurOnEscape = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") e.currentTarget.blur();
   };
+  const statusLine =
+    flyError ??
+    (jobsError ? (
+      <>
+        Jobs could not be loaded ({jobsError}).{" "}
+        <button type="button" className="underline" onClick={() => setJobsAttempt((n) => n + 1)}>
+          Retry
+        </button>
+      </>
+    ) : !status ? (
+      `Loading ${REGION_NAME} jobs…`
+    ) : status.totalJobs === 0 ? (
+      filtering ? "No jobs match that search." : "No jobs are listed right now."
+    ) : (
+      `${jobsLabel(status.totalJobs)}${filtering ? " match" : ""} · ${status.totalPlaces.toLocaleString()} places · ${status.collected} visited`
+    ));
 
   return (
     <div
-      className="fixed inset-0 overflow-hidden bg-sky-200 font-sans text-white select-none"
+      className="fixed inset-0 overflow-hidden bg-[#294461] font-sans text-[#fff8ea] select-none"
       // Buttons must not keep keyboard focus, or Space/Enter would press them again instead of flying.
       onMouseDown={(e) => {
         if (!(e.target as HTMLElement).closest("button")) return;
@@ -349,111 +507,169 @@ export default function FlightGame() {
       }}
     >
       <div ref={containerRef} className="absolute inset-0" />
+      <div className="jf-vignette" />
+      <div className="jf-grain" />
 
-      {/* Job filter + fly-to, top-centre */}
-      <div className="absolute left-1/2 top-3 z-30 w-[min(94vw,34rem)] -translate-x-1/2 font-sans">
-        <div className="flex items-center rounded-full bg-white/95 text-sm text-slate-900 shadow-xl">
-          <label className="flex min-w-0 flex-1 items-center gap-2 pl-4">
-            <Search className="size-4 shrink-0 text-slate-400" />
-            <span className="sr-only">Filter jobs by role or company</span>
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={blurOnEscape}
-              placeholder="Role or company"
-              className="w-full min-w-0 bg-transparent py-2.5 outline-none select-text placeholder:text-slate-400"
-            />
-          </label>
-          <form onSubmit={(e) => void submitFlyTo(e)} className="flex min-w-0 flex-1 items-center gap-2 border-l border-slate-200 pl-3 pr-1.5">
-            <MapPin className="size-4 shrink-0 text-slate-400" />
+      {/* Place chip, top-left: where you are; opens the "go to" search */}
+      <div className="absolute left-3 top-3 z-30 md:left-5 md:top-5">
+        <button
+          type="button"
+          onClick={() => setPlaceOpen((open) => !open)}
+          aria-expanded={placeOpen}
+          className="jf-panel flex items-center gap-3 rounded-2xl py-2 pl-2.5 pr-3 text-left"
+        >
+          <span className="flex size-9 items-center justify-center rounded-full bg-[#ff6b3d] text-[#fff8ea] shadow-inner">
+            <MapPin className="size-5" strokeWidth={2.5} />
+          </span>
+          <span>
+            <span className="jf-display block text-2xl font-extrabold italic uppercase leading-none tracking-wide">{REGION_NAME}</span>
+            <span className="mt-0.5 block font-mono text-[10px] tracking-wider text-[#fff8ea]/70">
+              {hud.lat ? `${Math.abs(hud.lat).toFixed(4)}° ${hud.lat >= 0 ? "N" : "S"} · ${Math.abs(hud.lon).toFixed(4)}° ${hud.lon >= 0 ? "E" : "W"}` : "Locating…"}
+            </span>
+          </span>
+          <ChevronDown className={`size-4 text-[#fff8ea]/70 transition ${placeOpen ? "rotate-180" : ""}`} />
+        </button>
+        {placeOpen && (
+          <form onSubmit={(e) => void submitFlyTo(e)} className="jf-panel mt-2 flex w-[min(86vw,20rem)] items-center gap-2 rounded-2xl p-1.5 pl-3">
             <label className="sr-only" htmlFor="fly-to">
-              Fly to a city, company, or address
+              Go to a place, company, or address
             </label>
+            <Navigation className="size-4 shrink-0 text-[#ff6b3d]" />
             <input
               id="fly-to"
+              autoFocus
               value={flyTo}
               onChange={(e) => setFlyTo(e.target.value)}
               onKeyDown={blurOnEscape}
-              placeholder="Fly to: a city or address…"
-              className="w-full min-w-0 bg-transparent py-2.5 outline-none select-text placeholder:text-slate-400"
+              placeholder="Go to: a neighborhood or address…"
+              className="w-full min-w-0 bg-transparent py-1.5 text-sm outline-none select-text placeholder:text-[#fff8ea]/45"
             />
             <button
               disabled={flyBusy || !flyTo.trim()}
-              className="shrink-0 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-40"
+              className="shrink-0 rounded-xl bg-[#ff6b3d] px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#ff825c] disabled:opacity-40"
             >
               {flyBusy ? "…" : "Go"}
             </button>
           </form>
+        )}
+      </div>
+
+      {/* Compass tape + job search, top-centre */}
+      <div className="absolute left-1/2 top-3 z-20 flex w-[min(92vw,30rem)] -translate-x-1/2 flex-col items-center gap-2 md:top-4">
+        <Compass heading={hud.headingDeg} />
+        <label className="jf-panel flex w-full items-center gap-2 rounded-full py-0.5 pl-4 pr-1.5">
+          <Search className="size-4 shrink-0 text-[#fff8ea]/60" />
+          <span className="sr-only">Filter jobs by role or company</span>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={blurOnEscape}
+            placeholder="Find a role or company…"
+            className="w-full min-w-0 bg-transparent py-2 text-sm outline-none select-text placeholder:text-[#fff8ea]/45"
+          />
+          {query && (
+            <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="rounded-full p-1.5 text-[#fff8ea]/70 hover:bg-white/10">
+              <X className="size-3.5" />
+            </button>
+          )}
+        </label>
+        <p role="status" className="w-fit max-w-full rounded-full bg-[#1c2440]/60 px-3 py-0.5 text-center text-[11px] font-semibold backdrop-blur-sm">
+          {statusLine}
+        </p>
+        {target && !selected && (
+          <button
+            type="button"
+            onClick={() => gameRef.current?.selectPlace(target.id)}
+            className="flex max-w-full items-center gap-2 rounded-full bg-[#ff6b3d] px-3 py-1 text-xs font-bold text-white shadow-lg"
+          >
+            <BearingArrow bearing={target.bearing} />
+            <span className="truncate">{target.name}</span>
+            <span className="shrink-0 tabular-nums">{distanceLabel(target.distance)}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Round buttons, top-right */}
+      <div className="absolute right-3 top-3 z-20 flex gap-2 md:right-5 md:top-5">
+        <RoundButton title={`Light: ${ATMOSPHERE_LABEL[atmosphere]} (T)`} onClick={cycleAtmosphere}>
+          {atmosphere === "night" ? <Moon className="size-4.5" /> : atmosphere === "dusk" ? <Sunset className="size-4.5" /> : <Sun className="size-4.5" />}
+        </RoundButton>
+        <RoundButton title={`Ground: ${GROUND_LABEL[groundStyle]} (G)`} onClick={cycleGroundStyle}>
+          <Layers className="size-4.5" />
+        </RoundButton>
+        <RoundButton title="Controls (?)" onClick={() => setShowControls((open) => !open)} active={showControls}>
+          <Keyboard className="size-4.5" />
+        </RoundButton>
+        <Link
+          href="/"
+          title="Jobs map"
+          className="jf-panel flex size-11 items-center justify-center rounded-full transition hover:bg-[#ff6b3d]"
+        >
+          <MapIcon className="size-4.5" />
+        </Link>
+      </div>
+      {showControls && (
+        <ul className="jf-panel pointer-events-none absolute right-3 top-16 z-20 flex w-56 flex-col gap-1.5 rounded-2xl p-3 text-[11px] font-medium md:right-5 md:top-20">
+          {(flying ? CONTROLS : GROUND_CONTROLS).map(([keys, action]) => (
+            <li key={action} className="flex items-center justify-between gap-2">
+              <span className="text-[#fff8ea]/75">{action === "Camera" ? `Camera · ${hud.cameraMode}` : action}</span>
+              <span className="flex gap-1">
+                {keys.map((key) => (
+                  <Kbd key={key}>{key}</Kbd>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {hud.warning && (
+        <p className="pointer-events-none absolute left-1/2 top-44 -translate-x-1/2 rounded-lg bg-amber-500/90 px-3 py-1 text-sm font-bold text-black">
+          {hud.warning}
+        </p>
+      )}
+
+      {hud.crashed && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <p className="jf-panel jf-display rounded-2xl px-6 py-3 text-2xl font-bold italic">Bumped! Back in the air in a moment…</p>
         </div>
-        <p role="status" className="mx-auto mt-1.5 w-fit max-w-full rounded-full bg-slate-950/60 px-3 py-0.5 text-center text-xs font-semibold backdrop-blur-sm">
-          {flyError ??
-            (jobsError ? (
-              <>
-                Jobs could not be loaded ({jobsError}).{" "}
-                <button type="button" className="underline" onClick={() => setJobsAttempt((n) => n + 1)}>
-                  Retry
-                </button>
-              </>
-            ) : !status ? (
-              `Loading ${REGION_NAME} jobs…`
-            ) : status.totalJobs === 0 ? (
-              filtering ? "No jobs match that search." : "No jobs are listed right now."
-            ) : (
-              `${jobsLabel(status.totalJobs)}${filtering ? " match" : ""} in ${status.totalPlaces.toLocaleString()} places · ${status.collected} visited`
-            ))}
-        </p>
-      </div>
+      )}
 
-      {/* Flight instruments */}
-      <div className="pointer-events-none absolute left-4 top-20 w-48 rounded-2xl border border-white/15 bg-slate-950/55 p-3 shadow-xl backdrop-blur-md xl:top-4">
-        <p className="flex items-center gap-1.5 text-sm font-extrabold tracking-tight">
-          <span className="flex size-5 items-center justify-center rounded-full bg-amber-400 text-slate-950">
-            <MapPin className="size-3" strokeWidth={3} />
-          </span>
-          JobMap
-          <span className="font-medium text-white/60">{REGION_NAME}</span>
-        </p>
-        <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
-          <Readout label="Speed" value={Math.round(hud.speedKts * 1.151).toLocaleString()} unit="mph" />
-          <Readout label="Height" value={Math.round(hud.altitudeFt).toLocaleString()} unit="ft" />
-          <div className="col-span-2">
-            <dt className="flex justify-between text-[10px] font-semibold uppercase tracking-wider text-white/55">
-              <span>Speed control</span>
-              <span>{Math.round(hud.throttle * 100)}%</span>
-            </dt>
-            <dd className="pointer-events-auto mt-1 flex items-center gap-2">
-              <ThrottleButton direction={-1} game={gameRef} />
-              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
-                <span className="block h-full rounded-full bg-amber-400 transition-[width]" style={{ width: `${Math.round(hud.throttle * 100)}%` }} />
-              </span>
-              <ThrottleButton direction={1} game={gameRef} />
-            </dd>
-          </div>
-          <div className="col-span-2">
-            <dt className="flex justify-between text-[10px] font-semibold uppercase tracking-wider text-white/55">
-              <span>{atHeightLimit ? (heightFraction > 0.5 ? "Max height" : "Min height") : "Height range"}</span>
-              <span>
-                {Math.round(hud.minAltitudeFt).toLocaleString()}–{Math.round(hud.maxAltitudeFt).toLocaleString()} ft
-              </span>
-            </dt>
-            <dd className="relative mt-1.5 h-1.5 rounded-full bg-white/15">
-              <span
-                className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${atHeightLimit ? "bg-rose-400" : "bg-white"}`}
-                style={{ left: `${Math.round(heightFraction * 100)}%` }}
-              />
-            </dd>
-          </div>
-          <div className="col-span-2 flex items-center justify-between">
-            <dt className="text-[10px] font-semibold uppercase tracking-wider text-white/55">Heading</dt>
-            <dd className="flex items-center gap-1.5 text-sm font-bold tabular-nums">
-              <Navigation className="size-3.5 text-amber-300" style={{ transform: `rotate(${heading - 45}deg)` }} aria-hidden />
-              {CARDINALS[Math.round(heading / 45) % 8]} {String(heading).padStart(3, "0")}°
-            </dd>
-          </div>
-        </dl>
-      </div>
+      {hud.holding && !selected && (
+        <button
+          type="button"
+          onClick={() => gameRef.current?.setHold(false)}
+          className="jf-panel absolute left-1/2 top-1/3 flex -translate-x-1/2 items-center gap-2 rounded-2xl px-5 py-2.5 text-lg font-bold"
+        >
+          <Play className="size-5" /> Paused · Space to go on
+        </button>
+      )}
 
-      {/* Minimap, top-right: follows the plane; click to open the map of all jobs */}
+      {showHint && !selected && !error && (
+        <p className="jf-panel pointer-events-none absolute left-1/2 top-48 w-[min(90vw,27rem)] -translate-x-1/2 rounded-2xl px-4 py-3 text-center text-sm leading-5">
+          Every <span className="font-bold text-[#ffb38a]">glowing beam</span> is a building that is hiring. Get close and its sign opens
+          into the real job postings; click one to apply. Switch to <b>Drive</b> or <b>Walk</b> to explore the streets.
+        </p>
+      )}
+
+      {visitedToast && !selected && (
+        <button
+          type="button"
+          onClick={() => gameRef.current?.selectPlace(visitedToast.id)}
+          className="animate-enter absolute left-1/2 top-40 z-10 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full bg-[#ffcf5c] px-4 py-2 text-xs font-bold text-[#1c2440] shadow-xl"
+        >
+          <span className="truncate">✓ Passed {visitedToast.name}</span>
+          <span className="shrink-0 underline">View {jobsLabel(visitedToast.jobs)}</span>
+        </button>
+      )}
+
+      {error && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/80 p-6 text-center text-sm">
+          Could not start the 3D view: {error}
+        </div>
+      )}
+
+      {/* Round corner map, bottom-left: follows you; click (or M) for the map of all jobs */}
       {hud.lat !== 0 && (
         <JobMiniMap
           places={places}
@@ -466,135 +682,92 @@ export default function FlightGame() {
         />
       )}
 
-      {/* Ground style + controls help, under the minimap */}
-      <div className="absolute right-4 top-[13.5rem] z-10 flex flex-col items-end gap-2 md:top-[16.5rem] xl:top-[12.5rem]">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={toggleGroundStyle}
-            title="Switch the ground between street map and satellite photos"
-            className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/60 px-2.5 py-1.5 text-[11px] font-bold backdrop-blur-md hover:bg-slate-950/85"
-          >
-            <Layers className="size-3.5" /> {groundStyle === "map" ? "Satellite" : "Street map"}
-          </button>
-          <Link
-            href="/"
-            className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/60 px-2.5 py-1.5 text-[11px] font-bold backdrop-blur-md hover:bg-slate-950/85"
-          >
-            <MapIcon className="size-3.5" /> Jobs map
-          </Link>
-          <button
-            type="button"
-            onClick={() => setShowControls((open) => !open)}
-            aria-expanded={showControls}
-            className="hidden items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/60 px-2.5 py-1.5 text-[11px] font-bold backdrop-blur-md hover:bg-slate-950/85 md:flex"
-          >
-            <Keyboard className="size-3.5" /> Keys
-          </button>
-        </div>
-        {showControls && (
-          <ul className="pointer-events-none hidden w-48 flex-col gap-1.5 rounded-2xl border border-white/15 bg-slate-950/70 p-3 text-[11px] font-medium shadow-xl backdrop-blur-md md:flex">
-            {CONTROLS.map(([keys, action]) => (
-              <li key={action} className="flex items-center justify-between gap-2">
-                <span className="text-white/75">{action === "Camera" ? `Camera · ${hud.cameraMode}` : action}</span>
-                <span className="flex gap-1">
-                  {keys.map((key) => (
-                    <kbd key={key} className="min-w-5 rounded-md border border-white/25 bg-white/10 px-1.5 py-0.5 text-center font-sans text-[10px] font-bold">
-                      {key}
-                    </kbd>
-                  ))}
-                </span>
+      {/* Hiring nearby (desktop), above the corner map */}
+      {status && status.nearby.length > 0 && (
+        <div className="absolute bottom-56 left-5 hidden md:block">
+          <p className="jf-display mb-1 text-xs font-bold uppercase italic tracking-wider text-[#fff8ea]/80 drop-shadow">Hiring nearby</p>
+          <ul className="flex w-60 flex-col gap-1">
+            {status.nearby.map((place) => (
+              <li key={place.id}>
+                <button
+                  type="button"
+                  onClick={() => gameRef.current?.selectPlace(place.id)}
+                  className="jf-panel flex w-full items-center gap-2 rounded-xl px-2.5 py-1 text-left text-[11px] font-semibold hover:bg-[#ff6b3d]"
+                >
+                  <BearingArrow bearing={place.bearing} />
+                  <span className="min-w-0 flex-1 truncate">{place.name}</span>
+                  <span className={`shrink-0 tabular-nums ${place.collected ? "text-[#ffcf5c]" : "text-[#9fd2ef]"}`}>
+                    {place.jobs} · {distanceLabel(place.distance)}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
-        )}
+        </div>
+      )}
+
+      {/* Travel mode switcher + key hints, bottom-centre */}
+      <div className="absolute bottom-4 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-2 md:flex">
+        <div className="jf-panel flex gap-1 rounded-2xl p-1.5">
+          {TRAVEL_MODES.map(({ mode, label, Icon, key }) => (
+            <button
+              key={mode}
+              type="button"
+              title={`${label} (${key})`}
+              onClick={() => gameRef.current?.setTravelMode(mode)}
+              aria-pressed={hud.travelMode === mode}
+              className={`flex w-20 flex-col items-center gap-0.5 rounded-xl py-2 transition ${
+                hud.travelMode === mode ? "bg-[#fff8ea] text-[#ff6b3d] shadow-[inset_0_-3px_0_#ff6b3d]" : "text-[#fff8ea] hover:bg-white/10"
+              }`}
+            >
+              <Icon className="size-5" />
+              <span className="jf-display text-sm font-extrabold uppercase italic tracking-wide">{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3 text-[11px] font-semibold text-[#fff8ea]/90 drop-shadow">
+          {flying ? (
+            <>
+              <span className="flex items-center gap-1">
+                <Kbd>←↑↓→</Kbd> Steer
+              </span>
+              <span className="flex items-center gap-1">
+                <Kbd>W</Kbd>
+                <Kbd>S</Kbd> Speed
+              </span>
+            </>
+          ) : (
+            <span className="flex items-center gap-1">
+              <Kbd>WASD</Kbd> Move
+            </span>
+          )}
+          <span className="flex items-center gap-1">
+            <Kbd>E</Kbd> Nearest jobs
+          </span>
+          <span className="flex items-center gap-1">
+            <Kbd>1 2 3</Kbd> Mode
+          </span>
+        </div>
       </div>
 
-      {/* Guidance to the last opened workplace */}
-      {target && !selected && (
-        <button
-          type="button"
-          onClick={() => gameRef.current?.selectPlace(target.id)}
-          className="absolute left-1/2 top-[5.25rem] z-10 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full bg-cyan-500/90 px-3 py-1 font-sans text-xs font-bold text-slate-950 shadow-lg"
-        >
-          <BearingArrow bearing={target.bearing} />
-          <span className="truncate">{target.name}</span>
-          <span className="shrink-0 tabular-nums">{distanceLabel(target.distance)}</span>
-        </button>
-      )}
-
-      {hud.warning && (
-        <p className="pointer-events-none absolute left-1/2 top-28 -translate-x-1/2 rounded-lg bg-amber-500/90 px-3 py-1 text-sm font-bold text-black">
-          {hud.warning}
-        </p>
-      )}
-
-      {hud.crashed && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <p className="rounded-2xl border border-white/15 bg-slate-950/60 px-6 py-3 text-xl font-bold backdrop-blur-md">
-            Bumped! Back in the air in a moment…
-          </p>
-        </div>
-      )}
-
-      {hud.holding && !selected && (
-        <button
-          type="button"
-          onClick={() => gameRef.current?.setHold(false)}
-          className="absolute left-1/2 top-1/3 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-black/55 px-5 py-2.5 text-lg font-bold"
-        >
-          <Play className="size-5" /> Holding — Space to resume
-        </button>
-      )}
-
-      {showHint && !selected && !error && (
-        <p className="pointer-events-none absolute left-1/2 top-36 w-[min(90vw,26rem)] -translate-x-1/2 rounded-2xl bg-slate-950/75 px-4 py-3 text-center font-sans text-sm leading-5 shadow-xl">
-          Steer with the arrow keys toward the <span className="font-bold text-blue-300">blue beams</span> — each one is a
-          building that is hiring. Click a pin to open its jobs, or click the corner map to see them all.
-        </p>
-      )}
-
-      {visitedToast && !selected && (
-        <button
-          type="button"
-          onClick={() => gameRef.current?.selectPlace(visitedToast.id)}
-          className="animate-enter absolute left-1/2 top-32 z-10 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full bg-amber-400 px-4 py-2 font-sans text-xs font-bold text-slate-950 shadow-xl"
-        >
-          <span className="truncate">✓ Flew over {visitedToast.name}</span>
-          <span className="shrink-0 underline">View {jobsLabel(visitedToast.jobs)}</span>
-        </button>
-      )}
-
-      {error && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/80 p-6 text-center text-sm">
-          Could not start the flight: {error}
-        </div>
-      )}
-
-      {/* Closest hiring buildings (desktop) */}
-      {status && status.totalPlaces > 0 && (
-        <div className="absolute bottom-6 left-4 hidden font-sans md:block">
-          {status.nearby.length > 0 && (
-            <ul className="flex w-64 flex-col gap-1">
-              {status.nearby.map((place) => (
-                <li key={place.id}>
-                  <button
-                    type="button"
-                    onClick={() => gameRef.current?.selectPlace(place.id)}
-                    className="flex w-full items-center gap-2 rounded-lg bg-slate-950/60 px-2 py-1 text-left text-[11px] font-semibold backdrop-blur-sm hover:bg-slate-950/85"
-                  >
-                    <BearingArrow bearing={place.bearing} />
-                    <span className="min-w-0 flex-1 truncate">{place.name}</span>
-                    <span className={`shrink-0 tabular-nums ${place.collected ? "text-amber-300" : "text-blue-300"}`}>
-                      {place.jobs} · {distanceLabel(place.distance)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      {/* Speed + altitude, bottom-right */}
+      <div className="pointer-events-none absolute bottom-24 right-4 flex items-end gap-5 md:bottom-6 md:right-6">
+        <Gauge label="Speed" value={speedMph} unit="mph" fraction={speedMph / maxSpeedMph} />
+        {flying && (
+          <Gauge
+            label="Altitude"
+            value={Math.round(hud.altitudeFt)}
+            unit="ft"
+            fraction={(hud.altitudeFt - hud.minAltitudeFt) / Math.max(1, hud.maxAltitudeFt - hud.minAltitudeFt)}
+          />
+        )}
+        {flying && (
+          <div className="pointer-events-auto flex flex-col gap-1 pb-1">
+            <ThrottleButton direction={1} game={gameRef} />
+            <ThrottleButton direction={-1} game={gameRef} />
+          </div>
+        )}
+      </div>
 
       {/* Touch controls (mobile) */}
       <div className="absolute bottom-6 left-4 grid grid-cols-3 gap-2 md:hidden">
@@ -644,7 +817,7 @@ export default function FlightGame() {
         />
       )}
 
-      <p className="pointer-events-none absolute bottom-1 left-1/2 w-max max-w-[96vw] -translate-x-1/2 truncate text-[10px] text-white/80 drop-shadow">
+      <p className="pointer-events-none absolute bottom-0.5 right-2 w-max max-w-[70vw] truncate text-[9px] text-[#fff8ea]/70 drop-shadow">
         {hud.mapLabel}
         {hud.attribution ? ` · ${hud.attribution}` : ""}
       </p>

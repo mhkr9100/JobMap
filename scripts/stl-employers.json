@@ -1,0 +1,124 @@
+{
+  "note": "St. Louis-area employers with a public job board on Greenhouse, Lever, Ashby, SmartRecruiters or Workday, used by scripts/collect-live-jobs.mjs. 'sites' are known St. Louis buildings: 'match' is a case-insensitive regex tested against the posting's location text; 'default': true applies the site to any St. Louis-area posting of that employer that matches no other site. 'address' is geocoded (cached in data/geocode-cache.json); 'coords' [lng, lat] overrides geocoding. Postings that match no site are placed on their city ('approximate'), or on their street address when the board gives one. Tokens were found by probing the public APIs in Dec 2026; 'probed_without_stl_jobs' lists boards that answered but had no St. Louis-area postings then.",
+  "employers": [
+    {
+      "name": "Esri", "ats": "greenhouse", "token": "esri", "industry": "Software / GIS",
+      "sites": [
+        { "match": "Globe", "label": "Globe Building, 710 N Tucker Blvd, St. Louis, MO", "address": "710 N Tucker Blvd, St. Louis, MO 63101", "precision": "building" },
+        { "match": "Westport", "label": "Westport Plaza, Maryland Heights, MO", "address": "Westport Plaza, Maryland Heights, MO", "precision": "site" }
+      ]
+    },
+    {
+      "name": "CannonDesign", "ats": "greenhouse", "token": "cannondesign", "industry": "Architecture / Engineering",
+      "sites": [ { "default": true, "label": "1100 Clark Ave, St. Louis, MO", "address": "1100 Clark Ave, St. Louis, MO 63102", "precision": "building" } ]
+    },
+    {
+      "name": "Accenture Federal Services", "ats": "greenhouse", "token": "accenturefederalservices", "industry": "Government IT services",
+      "sites": []
+    },
+    {
+      "name": "C3EL", "ats": "greenhouse", "token": "c3el", "industry": "Defense contracting",
+      "sites": [ { "match": "Scott A(ir )?F(orce )?B", "label": "Scott Air Force Base, IL", "address": "508 Scott Dr, Scott AFB, IL 62225", "precision": "site" } ]
+    },
+    {
+      "name": "G2IT", "ats": "greenhouse", "token": "g2it", "industry": "Defense contracting",
+      "sites": [ { "match": "Scott A(ir )?F(orce )?B", "label": "Scott Air Force Base, IL", "address": "508 Scott Dr, Scott AFB, IL 62225", "precision": "site" } ]
+    },
+    {
+      "name": "Electrosoft", "ats": "greenhouse", "token": "electrosoft", "industry": "Defense contracting",
+      "sites": [ { "match": "Scott A(ir )?F(orce )?B", "label": "Scott Air Force Base, IL", "address": "508 Scott Dr, Scott AFB, IL 62225", "precision": "site" } ]
+    },
+    {
+      "name": "Raft", "ats": "greenhouse", "token": "raft", "industry": "Defense software",
+      "sites": [ { "match": "Scott A(ir )?F(orce )?B", "label": "Scott Air Force Base, IL", "address": "508 Scott Dr, Scott AFB, IL 62225", "precision": "site" } ]
+    },
+    {
+      "name": "Agile Defense", "ats": "lever", "token": "agile-defense", "industry": "Defense contracting",
+      "sites": [ { "match": "Scott A(ir )?F(orce )?B", "label": "Scott Air Force Base, IL", "address": "508 Scott Dr, Scott AFB, IL 62225", "precision": "site" } ]
+    },
+    {
+      "name": "Millstone Weber", "ats": "greenhouse", "token": "millstoneweber", "industry": "Construction",
+      "sites": [ { "default": true, "label": "601 Fountain Lakes Blvd, St. Charles, MO", "address": "601 Fountain Lakes Blvd, St. Charles, MO 63301", "precision": "building" } ]
+    },
+    {
+      "name": "Western Specialty Contractors", "ats": "greenhouse", "token": "westernspecialtycontractors", "industry": "Construction",
+      "sites": [ { "match": "Home Office", "label": "1637 N Warson Rd, St. Louis, MO", "address": "1637 N Warson Rd, St. Louis, MO 63132", "precision": "building" } ]
+    },
+    {
+      "name": "NISC", "ats": "greenhouse", "token": "nisc", "industry": "Software",
+      "sites": [ { "default": true, "label": "1 Innovation Cir, Lake Saint Louis, MO", "address": "1 Innovation Cir, Lake Saint Louis, MO 63367", "precision": "building" } ]
+    },
+    {
+      "name": "Block (Square)", "ats": "greenhouse", "token": "block", "industry": "Fintech",
+      "sites": [ { "default": true, "label": "900 N Tucker Blvd, St. Louis, MO", "address": "900 N Tucker Blvd, St. Louis, MO 63101", "precision": "building" } ]
+    },
+    { "name": "Guidepost Montessori", "ats": "greenhouse", "token": "guidepostmontessori", "industry": "Education", "sites": [] },
+    { "name": "BAYADA Home Health Care", "ats": "greenhouse", "token": "bayada", "industry": "Healthcare", "sites": [] },
+    { "name": "Carvana", "ats": "greenhouse", "token": "carvana", "industry": "Automotive retail", "sites": [] },
+    { "name": "DoorDash", "ats": "greenhouse", "token": "doordashusa", "industry": "Logistics", "sites": [] },
+    { "name": "Toast", "ats": "greenhouse", "token": "toast", "industry": "Software", "sites": [] },
+    { "name": "Verkada", "ats": "greenhouse", "token": "verkada", "industry": "Security technology", "sites": [] },
+    { "name": "gorjana", "ats": "greenhouse", "token": "gorjana", "industry": "Retail", "sites": [] },
+    { "name": "Misfits Market", "ats": "greenhouse", "token": "misfitsmarket", "industry": "Grocery", "sites": [] },
+    {
+      "name": "Object Computing (OCI)", "ats": "lever", "token": "oci", "industry": "Software",
+      "sites": [ { "default": true, "label": "12140 Woodcrest Executive Dr, Creve Coeur, MO", "address": "12140 Woodcrest Executive Dr, St. Louis, MO 63141", "precision": "building" } ]
+    },
+    { "name": "Gopuff", "ats": "lever", "token": "gopuff", "industry": "Grocery delivery", "sites": [] },
+    { "name": "LifeStance Health", "ats": "lever", "token": "lifestance", "industry": "Healthcare", "sites": [] },
+    { "name": "Terrabis", "ats": "lever", "token": "terrabis", "industry": "Cannabis retail", "sites": [] },
+    { "name": "Finout", "ats": "ashby", "token": "finout", "industry": "Software", "sites": [] },
+    { "name": "SonderMind", "ats": "ashby", "token": "sondermind", "industry": "Healthcare", "sites": [] },
+    { "name": "Ibotta", "ats": "ashby", "token": "ibotta", "industry": "Software", "sites": [] },
+    {
+      "name": "Domino's", "ats": "smartrecruiters", "token": "Dominos", "industry": "Restaurants", "max_per_site": 3, "sr_mode": "cities",
+      "sites": []
+    },
+    {
+      "name": "Ameristar Casino Resort Spa St. Charles (Boyd Gaming)", "ats": "smartrecruiters", "token": "BoydGaming", "industry": "Hospitality / Gaming",
+      "sites": [ { "match": "Ameristar|St\\.? Charles", "label": "1 Ameristar Blvd, St. Charles, MO", "address": "1 Ameristar Blvd, St. Charles, MO 63301", "precision": "building" } ]
+    },
+    {
+      "name": "CRB", "ats": "smartrecruiters", "token": "CRB", "industry": "Engineering / Construction",
+      "sites": [ { "match": "St\\.? Louis|Saint Louis|Creve Coeur", "label": "721 Emerson Rd, Creve Coeur, MO", "address": "721 Emerson Rd, St. Louis, MO 63141", "precision": "building" } ]
+    },
+    { "name": "Eurofins", "ats": "smartrecruiters", "token": "Eurofins", "industry": "Laboratory testing", "sr_mode": "cities", "sites": [] },
+    { "name": "KIPP St. Louis", "ats": "smartrecruiters", "token": "KIPP", "industry": "Education", "sites": [] },
+    { "name": "Honeywell Intelligrated", "ats": "smartrecruiters", "token": "Intelligrated", "industry": "Manufacturing", "sites": [] },
+    { "name": "Interco", "ats": "smartrecruiters", "token": "Interco", "industry": "Recycling / IT asset disposition", "sites": [] },
+    { "name": "Sonic Automotive (EchoPark)", "ats": "smartrecruiters", "token": "SonicAutomotive", "industry": "Automotive retail", "sites": [] },
+    { "name": "Raising Cane's", "ats": "smartrecruiters", "token": "RaisingCanes", "industry": "Restaurants", "sites": [] },
+    { "name": "NielsenIQ", "ats": "smartrecruiters", "token": "NielsenIQ", "industry": "Market research", "sites": [] },
+    { "name": "Northwestern Medicine", "ats": "smartrecruiters", "token": "NorthwesternMedicine", "industry": "Healthcare", "sites": [] },
+    { "name": "Energizer Holdings", "ats": "smartrecruiters", "token": "EnergizerHoldings", "industry": "Consumer goods",
+      "sites": [ { "default": true, "label": "533 Maryville University Dr, St. Louis, MO", "address": "533 Maryville University Dr, St. Louis, MO 63141", "precision": "building" } ] },
+    { "name": "Zoltek", "ats": "smartrecruiters", "token": "Zoltek", "industry": "Manufacturing", "sites": [] },
+    {
+      "name": "Washington University in St. Louis", "ats": "workday", "token": "wustl", "workday_host": "wustl.wd1.myworkdayjobs.com",
+      "workday_sites": ["External", "WashU", "wustl"], "max_jobs": 300, "industry": "Higher education / Healthcare",
+      "sites": [
+        { "match": "Medical Campus|School of Medicine|BJC|Barnes", "label": "WashU Medical Campus, 660 S Euclid Ave, St. Louis, MO", "address": "660 S Euclid Ave, St. Louis, MO 63110", "precision": "site" },
+        { "match": "Danforth", "label": "WashU Danforth Campus, 1 Brookings Dr, St. Louis, MO", "address": "1 Brookings Dr, St. Louis, MO 63130", "precision": "site" },
+        { "match": "West Campus", "label": "WashU West Campus, 7425 Forsyth Blvd, Clayton, MO", "address": "7425 Forsyth Blvd, Clayton, MO 63105", "precision": "building" },
+        { "match": "North Campus", "label": "WashU North Campus, 700 Rosedale Ave, St. Louis, MO", "address": "700 Rosedale Ave, St. Louis, MO 63112", "precision": "site" },
+        { "match": "Tyson", "label": "Tyson Research Center, Eureka, MO", "address": "6750 Tyson Valley Rd, Eureka, MO 63025", "precision": "site" },
+        { "match": "Cortex|4240 Duncan", "label": "Cortex, 4240 Duncan Ave, St. Louis, MO", "address": "4240 Duncan Ave, St. Louis, MO 63110", "precision": "building" },
+        { "default": true, "label": "WashU Danforth Campus, 1 Brookings Dr, St. Louis, MO", "address": "1 Brookings Dr, St. Louis, MO 63130", "precision": "site" }
+      ]
+    },
+    {
+      "name": "Saint Louis University", "ats": "workday", "token": "slu", "workday_host": "slu.wd5.myworkdayjobs.com",
+      "workday_sites": ["SLU_External", "External", "SLU", "Careers"], "max_jobs": 300, "industry": "Higher education / Healthcare",
+      "sites": [
+        { "match": "Medical|Health Sciences|SLUCare|School of Medicine", "label": "SLU Medical Center campus, 1402 S Grand Blvd, St. Louis, MO", "address": "1402 S Grand Blvd, St. Louis, MO 63104", "precision": "site" },
+        { "default": true, "label": "Saint Louis University, 1 N Grand Blvd, St. Louis, MO", "address": "1 N Grand Blvd, St. Louis, MO 63103", "precision": "site" }
+      ]
+    }
+  ],
+  "probed_without_stl_jobs": {
+    "greenhouse": ["appian", "abinbev", "spire", "andurilindustries", "blacksky", "rise8", "planetlabs", "capellaspace", "vannevarlabs", "navapbc", "hawkeye360", "samsara", "sweetgreen", "peloton", "lucidmotors"],
+    "lever": ["palantir", "zoox", "arcadia", "pairwise", "shieldai"],
+    "ashby": ["gainsight", "arch", "thoughtworks", "pariveda", "headway", "primer"],
+    "smartrecruiters": ["Equinox", "Experian", "BoschGroup", "WesternDigital", "Sodexo", "Securitas", "Palantir", "ServiceTitan"]
+  }
+}

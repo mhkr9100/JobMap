@@ -32,7 +32,7 @@ const COLUMNS = [
 ].join(",");
 
 /** Where the jobs on screen came from; set by the last successful `loadRegionJobs`. */
-export type JobSource = "sample" | "file" | "supabase";
+export type JobSource = "sample" | "file" | "supabase" | "mixed";
 let lastSource: JobSource | null = null;
 export const lastJobSource = (): JobSource | null => lastSource;
 
@@ -40,16 +40,22 @@ export const lastJobSource = (): JobSource | null => lastSource;
  * Every active, non-remote job to show.
  *
  * Default: the local JSON file served by /api/jobs (data/sample-jobs.json unless
- * JOBS_FILE points elsewhere), with no account and no database. Only when your own
- * Supabase project is configured are the jobs read from it instead.
+ * JOBS_FILE points elsewhere), with no account and no database. When your own Supabase
+ * project is configured its jobs are shown too: together with a jobs file of your own
+ * (e.g. the live job-board file from `npm run jobs:collect`), or alone when only the
+ * bundled sample would be left. The same job in both (same company and title) is shown once.
  */
 export async function loadRegionJobs(signal?: AbortSignal): Promise<Job[]> {
   const now = Date.now();
   let rows: Row[];
   let source: JobSource;
   if (supabase) {
-    rows = await loadSupabaseRows(supabase, signal);
-    source = "supabase";
+    const [db, local] = await Promise.allSettled([loadSupabaseRows(supabase, signal), loadLocalRows(signal)]);
+    const fileRows = local.status === "fulfilled" && !local.value.sample ? local.value.rows.map((row) => normalizeLocalRow(row, now)) : [];
+    if (db.status === "rejected" && !fileRows.length) throw db.reason;
+    const dbRows = db.status === "fulfilled" ? db.value : [];
+    rows = dedupe([...fileRows, ...dbRows]);
+    source = dbRows.length && fileRows.length ? "mixed" : dbRows.length ? "supabase" : "file";
   } else {
     const local = await loadLocalRows(signal);
     rows = local.rows.map((row) => normalizeLocalRow(row, now));
@@ -71,6 +77,17 @@ export async function loadRegionJobs(signal?: AbortSignal): Promise<Job[]> {
     .filter((job): job is Job => job !== null && isActiveJob(job));
   lastSource = source;
   return jobs;
+}
+
+/** First row wins for the same company + title (the file comes first: it is the fresher source). */
+function dedupe(rows: Row[]): Row[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = `${String(row.company ?? "").trim().toLowerCase()}|${String(row.title ?? "").trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 // ---- Local file (default) ----

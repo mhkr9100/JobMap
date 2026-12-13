@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { fromLocal, lat2tile, lon2tile, tileToLocal } from "./geo";
+import { scatterTrees, type TreeTileData } from "./trees";
 import { BUILDING_ZOOM, createBuildingTileBuilder, raycastBuildingTile, type BuildingTileBuilder, type BuildingTileData } from "./vectorBuildings";
 
 /**
@@ -42,6 +43,9 @@ interface Tile {
   abort?: AbortController;
   buffer?: ArrayBuffer;
   mesh?: THREE.Mesh;
+  trees?: THREE.InstancedMesh;
+  /** Distance from the plane when last planned (m). */
+  distance: number;
   triangles: number;
   buildings: number;
   attempts: number;
@@ -63,6 +67,10 @@ export interface BuildingStats {
 export interface BuildingStreamer {
   /** Parent of the tile meshes; a valid raycast target (crash / ground-height checks). */
   group: THREE.Group;
+  /** 0 = daylight, 1 = night: how many windows glow and how brightly. */
+  setNight(night: number): void;
+  /** Trees in parks and woods near the plane (not a collider). */
+  trees: THREE.Group;
   update(focus: THREE.Vector3): void;
   stats(): BuildingStats;
   dispose(): void;
@@ -109,6 +117,120 @@ function createTileMesh(data: BuildingTileData, material: THREE.Material): THREE
   return mesh;
 }
 
+/**
+ * Flat-shaded Lambert with a procedural window grid on the walls: glass tinted from the wall
+ * colour by day; at dusk and night a share of the windows glows warm. Wall direction and
+ * height come from the world position, so the merged tile meshes need no extra attributes.
+ */
+function createBuildingMaterial() {
+  const uniforms = { uNight: { value: 0 } };
+  const material = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = uniforms.uNight;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vWPos;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vWPos;
+uniform float uNight;
+float jmHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+float jmLit = 0.0;
+{
+  vec3 wN = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+  float wall = 1.0 - smoothstep(0.25, 0.55, abs(wN.y));
+  vec2 tangent = normalize(vec2(-wN.z, wN.x) + 1e-6);
+  float along = dot(vWPos.xz, tangent);
+  vec2 cell = vec2(along / 3.3, (vWPos.y - 0.6) / 3.5);
+  vec2 f = fract(cell);
+  // Antialiased window box: edges blur over one pixel's worth of cell.
+  vec2 fw2 = max(fwidth(cell), vec2(1e-4));
+  vec2 lo = smoothstep(vec2(0.2, 0.28) - fw2, vec2(0.2, 0.28) + fw2, f);
+  vec2 hi = 1.0 - smoothstep(vec2(0.8, 0.82) - fw2, vec2(0.8, 0.82) + fw2, f);
+  float win = lo.x * lo.y * hi.x * hi.y;
+  // Fade the grid out where it would shimmer (far away / grazing angles).
+  float fw = max(fw2.x, fw2.y);
+  win *= wall * (1.0 - smoothstep(0.1, 0.3, fw)) * step(3.2, vWPos.y);
+  float h = jmHash(floor(cell) + floor(vWPos.xz / 40.0));
+  vec3 glass = mix(vec3(0.42, 0.52, 0.66), vec3(0.62, 0.74, 0.86), h);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35 + glass * 0.55, win * 0.8);
+  jmLit = win * step(0.5 - 0.25 * uNight, h);
+  // Roofs a touch lighter, so the skyline reads as blocks in the warm light.
+  diffuseColor.rgb *= 1.0 + 0.08 * smoothstep(0.6, 0.9, wN.y);
+  // Night: walls darken a little more than the lights do.
+  diffuseColor.rgb *= 1.0 - 0.35 * uNight * (1.0 - win);
+}`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+totalEmissiveRadiance += vec3(1.0, 0.76, 0.42) * jmLit * uNight * 1.35;`,
+      );
+  };
+  material.customProgramCacheKey = () => "jobmap-buildings-v2";
+  return { material, uniforms };
+}
+
+/** Trees are only planted on tiles this close to the plane when they are built. */
+const TREE_RADIUS = 3800;
+const TREE_GREENS = [0x6fae4e, 0x5e9f48, 0x86bd58, 0x4f8f43, 0x9ccb62, 0x77b36b].map((c) => new THREE.Color(c));
+
+/** One low-poly tree (trunk + faceted crown) with vertex colours; instances tint the crown green. */
+function createTreeGeometry(): THREE.BufferGeometry {
+  const trunk = new THREE.CylinderGeometry(0.28, 0.4, 3.2, 5, 1, true).translate(0, 1.6, 0).toNonIndexed();
+  const crown = new THREE.IcosahedronGeometry(2.6, 0).scale(1, 1.25, 1).translate(0, 5.4, 0).toNonIndexed();
+  const paint = (geo: THREE.BufferGeometry, r: number, g: number, b: number) => {
+    const count = geo.getAttribute("position").count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geo.deleteAttribute("uv");
+    geo.deleteAttribute("normal");
+  };
+  // The trunk is darkened so that the green instance tint leaves it brown.
+  paint(trunk, 0.55, 0.36, 0.26);
+  paint(crown, 1, 1, 1);
+  const positions = new Float32Array([...trunk.getAttribute("position").array, ...crown.getAttribute("position").array]);
+  const colors = new Float32Array([...trunk.getAttribute("color").array, ...crown.getAttribute("color").array]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  trunk.dispose();
+  crown.dispose();
+  return geo;
+}
+
+function createTreeMesh(data: TreeTileData, geometry: THREE.BufferGeometry, material: THREE.Material): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material, data.count);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const color = new THREE.Color();
+  for (let i = 0; i < data.count; i++) {
+    const [x, z, size, pick] = data.trees.subarray(i * 4, i * 4 + 4);
+    q.setFromAxisAngle(up, pick * Math.PI * 2);
+    m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(size, size * (0.9 + pick * 0.3), size));
+    mesh.setMatrixAt(i, m);
+    // Trunk vertices stay brown-ish: the tint is mixed toward white for them by their darker vertex colour.
+    mesh.setColorAt(i, color.copy(TREE_GREENS[Math.floor(pick * TREE_GREENS.length) % TREE_GREENS.length]));
+  }
+  mesh.position.set(data.center.x, 0, data.center.z);
+  mesh.updateMatrix();
+  mesh.matrixAutoUpdate = false;
+  mesh.computeBoundingSphere();
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.raycast = () => {};
+  return mesh;
+}
+
 export interface BuildingStreamerOptions {
   /** Metres; defaults to 8 km. */
   loadRadius?: number;
@@ -121,8 +243,11 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
   const dropRadius = loadRadius * DROP_FACTOR;
   const triangleBudget = options.triangleBudget ?? TRIANGLE_BUDGET;
   const group = new THREE.Group();
-  // Light warm grey; the vertex colours add per-building variation and a darker base.
-  const material = new THREE.MeshLambertMaterial({ color: 0xe9e5df, flatShading: true, vertexColors: true });
+  // The vertex colours carry each building's palette colour and a darker base; the shader adds windows.
+  const { material, uniforms } = createBuildingMaterial();
+  const treeGroup = new THREE.Group();
+  const treeGeometry = createTreeGeometry();
+  const treeMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: true });
   const abort = new AbortController();
   let disposed = false;
 
@@ -156,6 +281,7 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
   const plannedAt = new THREE.Vector2(Infinity, Infinity);
 
   const show = (tile: Tile) => {
+    if (tile.trees) treeGroup.add(tile.trees);
     if (!tile.mesh) return;
     group.add(tile.mesh);
     tile.mesh.updateMatrixWorld(true);
@@ -164,6 +290,7 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
   };
 
   const hide = (tile: Tile) => {
+    if (tile.trees) treeGroup.remove(tile.trees);
     if (!tile.mesh) return;
     group.remove(tile.mesh);
     residentTriangles -= tile.triangles;
@@ -182,6 +309,7 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
       const [oldestKey, oldest] = cache.entries().next().value as [string, Tile];
       cache.delete(oldestKey);
       oldest.mesh?.geometry.dispose();
+      oldest.trees?.dispose();
     }
   };
 
@@ -218,9 +346,10 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
           cache.delete(c.key);
           show(tile);
         } else {
-          tile = { key: c.key, x: c.x, y: c.y, state: "queued", triangles: 0, buildings: 0, attempts: 0, retryAt: 0 };
+          tile = { key: c.key, x: c.x, y: c.y, state: "queued", distance: c.distance, triangles: 0, buildings: 0, attempts: 0, retryAt: 0 };
         }
       }
+      tile.distance = c.distance;
       next.set(c.key, tile);
       order.push(tile);
       triangles += tile.triangles;
@@ -270,6 +399,14 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
         const tile = order.find((t) => t.state === "fetched");
         if (!tile?.buffer) return;
         job = { tile, builder: createBuildingTileBuilder(tile.buffer, BUILDING_ZOOM, tile.x, tile.y), done: false };
+        if (tile.distance < TREE_RADIUS) {
+          try {
+            const trees = scatterTrees(tile.buffer, BUILDING_ZOOM, tile.x, tile.y);
+            if (trees) tile.trees = createTreeMesh(trees, treeGeometry, treeMaterial);
+          } catch {
+            // Trees are decoration: a tile that fails to scatter just has none.
+          }
+        }
         tile.buffer = undefined;
         tile.state = "building";
       }
@@ -290,12 +427,17 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
         dirty = true; // the triangle budget may now cut off the far end
       } else {
         tile.state = "empty";
+        if (tile.trees) treeGroup.add(tile.trees);
       }
     }
   };
 
   return {
     group,
+    trees: treeGroup,
+    setNight(night) {
+      uniforms.uNight.value = night;
+    },
     update(focus) {
       if (disposed) return;
       if (dirty || Math.hypot(focus.x - plannedAt.x, focus.z - plannedAt.y) > REPLAN_DISTANCE) {
@@ -336,8 +478,15 @@ export function createBuildingStreamer(options: BuildingStreamerOptions = {}): B
       for (const tile of tiles.values()) {
         tile.abort?.abort();
         tile.mesh?.geometry.dispose();
+        tile.trees?.dispose();
       }
-      for (const tile of cache.values()) tile.mesh?.geometry.dispose();
+      for (const tile of cache.values()) {
+        tile.mesh?.geometry.dispose();
+        tile.trees?.dispose();
+      }
+      treeGroup.clear();
+      treeGeometry.dispose();
+      treeMaterial.dispose();
       tiles.clear();
       cache.clear();
       order = [];

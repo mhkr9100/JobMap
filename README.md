@@ -10,8 +10,11 @@ region; the bundled jobs are made up.
   and browse the jobs in the part of the map you are looking at. Click a dot for every job at that
   building, with a link to the listing, directions, and Save / Mark applied. The search and the open
   place are kept in the URL, so they can be bookmarked or shared.
-- **`/fly` — fly over.** An optional toy-plane view of the same jobs: pins appear over hiring
-  buildings as you fly past.
+- **`/fly` — the 3D city.** An illustrated 3D St. Louis built from free map data, which you can fly
+  over, drive through or walk around. Every hiring building has a glowing beam. Get close and its sign
+  opens into a board of its real postings (title, pay, hybrid, new), each linking to the listing. Light
+  presets (golden hour, dusk, night with lit windows, day), trees in the parks, a round corner map,
+  compass and speed / altitude readouts.
 - **`/map` — classic map.** An older Mapbox view. It needs a Mapbox token and is fixed to St. Louis.
 - **`/admin` — admin page.** Only works with your own Supabase project (see below).
 
@@ -124,7 +127,8 @@ boards. Nothing here contacts Supabase until you set both variables in step 3.
    your project's SQL editor. It creates the base `jobs` table; the script itself connects to nothing.
 2. Apply the files in `supabase/migrations/` in file-name order.
 3. Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local` and rebuild.
-   The app now reads jobs from your database and ignores the jobs file.
+   The app now reads jobs from your database. A jobs file of your own (`JOBS_FILE`, for example the
+   live job-board file below) is shown alongside them; the same company + title is shown once.
 4. To fill the database, install the harvester (`pip install -r src/scripts/requirements.txt`), add
    `SUPABASE_SECRET_KEY` to `.env.local`, and run `python src/scripts/harvest_jobs.py`. It collects
    listings from Indeed, LinkedIn and Glassdoor through the `python-jobspy` package. Those sites have
@@ -167,18 +171,21 @@ on:
 No account is needed for any of these, but they are other people's servers, each with its own terms
 and limits. Check them before putting a copy of JobMap on the public internet.
 
-- `tiles.openfreemap.org`: base map and building shapes.
+- `tiles.openfreemap.org`: base map, building shapes, and the illustrated ground and trees of the 3D view.
 - `server.arcgisonline.com`: ground imagery and street map in the fly view.
 - `geocode.arcgis.com`: the "Near:" and "Fly to" place search.
 - `icons.duckduckgo.com`: company logos, for jobs without a `logo_url`.
 - Google Fonts: one font, downloaded while building, not by the browser.
 
-## Fly view controls
+## 3D view controls
 
 | Key | Action |
 | --- | --- |
-| ↑ ↓ / ← → | Pitch / roll |
-| A D / W S | Rudder / throttle |
+| 1 / 2 / 3 | Fly / drive / walk |
+| ↑ ↓ / ← → | Pitch / roll (flying); go, brake and turn (driving, walking) |
+| A D / W S | Rudder / throttle (flying); turn / go and brake (driving, walking) |
+| T | Light: golden hour, dusk, night, day |
+| G | Ground: illustrated map, satellite photos, street map |
 | Click a pin, or E | Open the jobs at the nearest hiring building |
 | M, or click the corner map | Full-screen map of all jobs with a list; "Fly here" moves the plane to a place |
 | Space | Hold / resume the flight |
@@ -197,8 +204,10 @@ above the ground.
 - `src/components/explore/`: the jobs map page (`JobExplorer.tsx`) and its MapLibre map (`ExploreMap.tsx`).
 - `src/components/jobs/PlaceCard.tsx`: the job card shared by the map and the fly view.
 - `src/lib/places.ts` (jobs grouped by building), `jobFilters.ts`, `tracker.ts` (saved / applied).
-- `src/lib/flight/`: the three.js fly view: `engine.ts` (flight loop), `world.ts` (ground and
-  buildings), `jobs.ts` (beams and pins). `src/components/flight/` holds its HUD and corner map.
+- `src/lib/flight/`: the three.js 3D view: `engine.ts` (flying, driving, walking, light presets),
+  `world.ts` (ground and buildings), `illustratedGround.ts` (the drawn map ground),
+  `buildingStreamer.ts` (buildings with windows, and trees from `trees.ts`), `vehicles.ts` (car and
+  walker), `jobs.ts` (beams, pins and posting boards). `src/components/flight/` holds its HUD and corner map.
 - `src/app/map`, `src/components/jobmap/`, `src/components/MapView.tsx`: the classic Mapbox view.
 - `src/app/admin`, `src/app/api/admin/`: the admin page and its API.
 - `src/scripts/`: Python harvester and helpers. `supabase/migrations/`: database schema.

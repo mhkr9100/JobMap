@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Job } from "@/types";
 import { getJobApplicationLink } from "@/lib/jobs";
+import { isNewJob } from "@/lib/jobFilters";
 import { groupJobPlaces, matchesQuery, placeName, placeSubtitle, type JobCompany, type JobPlace } from "@/lib/places";
 
 export type { JobCompany, JobPlace };
@@ -23,6 +24,10 @@ const KEEP_BADGES = 38; // hysteresis so pointers at the cut-off do not flicker
 const COLLECT_RADIUS = 220;
 const COLLECT_MAX_ALT = 700;
 const STATUS_INTERVAL = 0.2;
+/** The nearest few pointers open into boards listing the actual postings. */
+const BOARD_RADIUS = 1000;
+const MAX_BOARDS = 3;
+const BOARD_ROWS = 3;
 
 const COLORS = {
   new: new THREE.Color(0x3b82f6),
@@ -148,6 +153,10 @@ export class JobLayer {
   private targetId: string | null = null;
 
   private badges = new Map<string, HTMLElement>();
+  private boards = new Set<string>();
+  private badgeAlt = BADGE_ALT;
+  private areaAlt = AREA_ALT;
+  private boardRadius = BOARD_RADIUS;
   private hovered = new Set<string>();
   private statusTimer = STATUS_INTERVAL;
   private disposed = false;
@@ -167,7 +176,7 @@ export class JobLayer {
   private projected = new THREE.Vector3();
   private candidates: PlaceState[] = [];
   private keep = new Set<string>();
-  private placed: { x: number; y: number }[] = [];
+  private placed: { x: number; y: number; board: boolean }[] = [];
 
   constructor(
     private scene: THREE.Scene,
@@ -204,6 +213,14 @@ export class JobLayer {
     if (terms.join(" ") === this.terms.join(" ")) return;
     this.terms = terms;
     this.applyFilter();
+  }
+
+  /** Pointer height above the ground: null = the flying default; lower for driving and walking. */
+  setBadgeAltitude(altitude: number | null) {
+    this.badgeAlt = altitude ?? BADGE_ALT;
+    this.areaAlt = altitude ? altitude * 1.8 : AREA_ALT;
+    this.boardRadius = altitude ? 420 : BOARD_RADIUS;
+    this.rebuildMeshes();
   }
 
   select(id: string | null) {
@@ -277,8 +294,8 @@ export class JobLayer {
       const shown = this.badges.has(s.place.id);
       if (s.distance < (shown ? HIDE_RADIUS : REVEAL_RADIUS) || s.place.id === this.selectedId) candidates.push(s);
       if (s.orb >= 0 && this.orbs) {
-        const alt = s.place.kind === "area" ? AREA_ALT : BADGE_ALT;
-        const size = Math.max(s.place.kind === "area" ? 14 : 6, s.distance * 0.006);
+        const alt = s.place.kind === "area" ? this.areaAlt : this.badgeAlt;
+        const size = Math.max(s.place.kind === "area" ? 14 : this.badgeAlt < BADGE_ALT ? 2.5 : 6, s.distance * 0.006);
         this.matrix.makeScale(size, size, size).setPosition(s.place.x, alt, s.place.z);
         this.orbs.setMatrixAt(s.orb, this.matrix);
       }
@@ -298,6 +315,7 @@ export class JobLayer {
       if (keep.has(id)) continue;
       badge.remove();
       this.badges.delete(id);
+      this.boards.delete(id);
       this.hovered.delete(id);
     }
     for (const s of candidates) {
@@ -306,6 +324,19 @@ export class JobLayer {
       const badge = this.createBadge(s);
       this.overlay.appendChild(badge);
       this.badges.set(id, badge);
+    }
+    // The nearest workplaces open into boards that list their postings.
+    let boards = 0;
+    for (const s of candidates) {
+      const badge = this.badges.get(s.place.id);
+      if (!badge) continue;
+      const open = s.place.kind === "building" && s.distance < this.boardRadius * (this.boards.has(s.place.id) ? 1.15 : 1) && boards < MAX_BOARDS;
+      if (open) boards++;
+      if (open !== this.boards.has(s.place.id)) {
+        if (open) this.boards.add(s.place.id);
+        else this.boards.delete(s.place.id);
+        badge.classList.toggle("jf-open", open);
+      }
     }
 
     // Project pointers to the screen; closer pointers win when two overlap.
@@ -348,6 +379,7 @@ export class JobLayer {
     this.visible = this.states.filter((s) => s.matches.length > 0);
     for (const badge of this.badges.values()) badge.remove();
     this.badges.clear();
+    this.boards.clear();
     this.hovered.clear();
     this.rebuildMeshes();
     if (this.selectedId && !this.byId.get(this.selectedId)?.matches.length) this.select(null);
@@ -386,7 +418,8 @@ export class JobLayer {
       const beams = new THREE.InstancedMesh(this.beamGeo, this.beamMat, buildings.length);
       buildings.forEach((s, i) => {
         s.beam = i;
-        beams.setMatrixAt(i, m.makeScale(5, BADGE_ALT, 5).setPosition(s.place.x, 0, s.place.z));
+        const width = this.badgeAlt < BADGE_ALT ? 2.5 : 5;
+        beams.setMatrixAt(i, m.makeScale(width, this.badgeAlt, width).setPosition(s.place.x, 0, s.place.z));
       });
       beams.computeBoundingSphere();
       this.beams = beams;
@@ -488,28 +521,67 @@ export class JobLayer {
     head.addEventListener("pointerleave", () => this.hovered.delete(place.id));
 
     pop.appendChild(head);
+    if (place.kind === "building") pop.appendChild(this.createBoard(place, matches));
     pop.appendChild(el("span", "jm-tail"));
     root.appendChild(pop);
     return root;
   }
 
+  /** The postings list shown when the pointer opens up: newest first, each row links to the listing. */
+  private createBoard(place: JobPlace, matches: Job[]): HTMLElement {
+    const board = el("div", "jf-board");
+    const now = Date.now();
+    const jobs = [...matches].sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""));
+    for (const job of jobs.slice(0, BOARD_ROWS)) {
+      const row = el("a", "jf-row");
+      row.href = getJobApplicationLink(job);
+      row.target = "_blank";
+      row.rel = "noopener noreferrer";
+      row.tabIndex = -1;
+      row.appendChild(el("span", "jf-row-title", job.title));
+      const meta = el("span", "jf-row-meta");
+      if (place.companies.length > 1) meta.appendChild(el("span", "jf-chip jf-chip-co", job.company));
+      if (job.salary) meta.appendChild(el("span", "jf-chip jf-chip-pay", job.salary));
+      if (job.workType === "Hybrid") meta.appendChild(el("span", "jf-chip", "Hybrid"));
+      if (job.jobType && job.jobType !== "Full-time") meta.appendChild(el("span", "jf-chip", job.jobType));
+      if (isNewJob(job, now)) meta.appendChild(el("span", "jf-chip jf-chip-new", "New"));
+      if (meta.childNodes.length) row.appendChild(meta);
+      row.addEventListener("mousedown", (event) => event.preventDefault());
+      row.addEventListener("pointerenter", () => this.hovered.add(place.id));
+      row.addEventListener("pointerleave", () => this.hovered.delete(place.id));
+      board.appendChild(row);
+    }
+    if (jobs.length > BOARD_ROWS || jobs.length > 1) {
+      const more = el("button", "jf-more", jobs.length > BOARD_ROWS ? `+${jobs.length - BOARD_ROWS} more · see all ${jobs.length}` : `See all ${jobs.length} jobs`);
+      more.type = "button";
+      more.tabIndex = -1;
+      more.addEventListener("mousedown", (event) => event.preventDefault());
+      more.addEventListener("click", () => this.select(place.id));
+      more.addEventListener("pointerenter", () => this.hovered.add(place.id));
+      more.addEventListener("pointerleave", () => this.hovered.delete(place.id));
+      board.appendChild(more);
+    }
+    return board;
+  }
+
   private positionBadge(s: PlaceState, camera: THREE.PerspectiveCamera, width: number, height: number, force: boolean) {
     const badge = this.badges.get(s.place.id);
     if (!badge) return;
-    const v = this.projected.set(s.place.x, s.place.kind === "area" ? AREA_ALT : BADGE_ALT, s.place.z).project(camera);
+    const v = this.projected.set(s.place.x, s.place.kind === "area" ? this.areaAlt : this.badgeAlt, s.place.z).project(camera);
     const x = (v.x * 0.5 + 0.5) * width;
     const y = (-v.y * 0.5 + 0.5) * height;
     let hidden = !(v.z > -1 && v.z < 1) || x < -120 || x > width + 120 || y < -20 || y > height + 160;
     if (!hidden && !force) {
-      hidden = this.placed.some((p) => Math.abs(p.x - x) < 205 && Math.abs(p.y - y) < 50);
+      const board = this.boards.has(s.place.id);
+      hidden = this.placed.some((p) => Math.abs(p.x - x) < (board || p.board ? 250 : 205) && Math.abs(p.y - y) < (board || p.board ? 150 : 50));
     }
     if (hidden) {
       badge.style.visibility = "hidden";
       this.hovered.delete(s.place.id);
       return;
     }
-    this.placed.push({ x, y });
-    const scale = THREE.MathUtils.clamp(1.12 - s.distance / 6000, 0.66, 1.08);
+    this.placed.push({ x, y, board: this.boards.has(s.place.id) });
+    const scale = this.boards.has(s.place.id) ? 1 : THREE.MathUtils.clamp(1.12 - s.distance / 6000, 0.66, 1.08);
     badge.style.visibility = "visible";
     badge.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
     badge.style.zIndex = String(force ? 100_000 : 50_000 - Math.round(s.distance));

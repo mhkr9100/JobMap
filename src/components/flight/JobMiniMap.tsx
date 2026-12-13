@@ -246,7 +246,7 @@ export default function JobMiniMap({ places, visited, targetId, plane, expanded,
       className={
         expanded
           ? "absolute inset-0 z-[25] bg-slate-200"
-          : "jf-minimap absolute right-4 top-20 z-10 size-32 overflow-hidden rounded-2xl border-2 border-white/80 bg-slate-200 shadow-xl md:size-44 xl:top-4"
+          : "jf-minimap jf-round-map absolute bottom-24 left-4 z-10 size-32 overflow-hidden bg-[#efe2c4] md:bottom-6 md:left-5 md:size-44"
       }
     >
       {/* MapLibre makes its container position:relative, so the sizing lives on a wrapper. */}
@@ -260,10 +260,10 @@ export default function JobMiniMap({ places, visited, targetId, plane, expanded,
           onClick={() => onExpandedChange(true)}
           aria-label="Open the map of all jobs"
           title="Open the map of all jobs (M)"
-          className="group absolute inset-0 flex items-end justify-end p-1.5"
+          className="group absolute inset-0 flex items-end justify-center pb-2"
         >
-          <span className="flex size-6 items-center justify-center rounded-lg bg-slate-950/70 text-white transition group-hover:bg-blue-600">
-            <Maximize2 className="size-3.5" />
+          <span className="flex items-center gap-1 rounded-full bg-[#1c2440]/85 px-2 py-0.5 text-[11px] font-bold text-[#fff8ea] transition group-hover:bg-[#ff6b3d]">
+            <Maximize2 className="size-3" /> Map <kbd className="rounded bg-white/20 px-1 text-[9px]">M</kbd>
           </span>
         </button>
       )}
@@ -305,7 +305,7 @@ export default function JobMiniMap({ places, visited, targetId, plane, expanded,
             onClick={() => onExpandedChange(false)}
             className="absolute bottom-8 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-950 px-5 py-2.5 text-sm font-bold text-white shadow-2xl transition hover:bg-blue-600"
           >
-            <Plane className="size-4" /> Back to flying
+            <Plane className="size-4" /> Back to the city
           </button>
         </>
       )}
