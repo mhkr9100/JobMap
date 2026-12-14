@@ -92,6 +92,30 @@ A JSON array of jobs, or an object with a `"jobs"` array. One job:
 | `logo_url` | An image for the company. Without it JobMap guesses the company's web domain and asks a public icon service for its favicon; links to `example.com` and other reserved test domains are never looked up. |
 | `status` | Jobs with `"Inactive"`, `"Expired"`, `"Closed"` or `"Rejected"` are hidden. |
 
+### Real jobs from company job boards
+
+`data/live-jobs.json` holds real on-site and hybrid postings in the St. Louis metro, collected from
+the public job-board APIs of employers that post there: Greenhouse, Lever, Ashby, SmartRecruiters
+and Workday. No key or account is needed. To show them, set `JOBS_FILE=live-jobs.json`. To refresh
+the file:
+
+```bash
+npx pnpm@10.28.2 jobs:collect
+```
+
+That runs `scripts/collect-live-jobs.mjs` (plain Node 22, about two minutes). It reads the employer
+list in `scripts/stl-employers.json`: each employer's board, its known St. Louis buildings, and a
+per-building cap. It keeps postings that name a place in the metro, drops remote ones, and places
+each job on the building named in the posting or in the list. Jobs that name only a city get
+`"approximate"`. Addresses are geocoded with the keyless ArcGIS geocoder and cached in
+`data/geocode-cache.json`, so a rerun makes few lookups. `fetch_report` in the output says what each
+board returned.
+
+To add an employer, add its board token to `scripts/stl-employers.json`. Some offices in the list
+come from public records rather than the postings; check them before relying on them. The Workday
+boards (WashU, SLU) can refuse automated requests from some networks; the run then records the
+refusal and goes on without them.
+
 ## Use your own city
 
 The region is defined in one file, `src/lib/region.ts`: a name, a centre and a radius. Set these in
@@ -175,7 +199,11 @@ and limits. Check them before putting a copy of JobMap on the public internet.
 - `server.arcgisonline.com`: ground imagery and street map in the fly view.
 - `geocode.arcgis.com`: the "Near:" and "Fly to" place search.
 - `icons.duckduckgo.com`: company logos, for jobs without a `logo_url`.
-- Google Fonts: one font, downloaded while building, not by the browser.
+- Google Fonts: two fonts, downloaded while building, not by the browser.
+
+`npm run jobs:collect` (not the browser) contacts the job-board APIs of the employers in
+`scripts/stl-employers.json` (Greenhouse, Lever, Ashby, SmartRecruiters, Workday) and
+`geocode.arcgis.com`.
 
 ## 3D view controls
 

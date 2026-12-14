@@ -71,7 +71,7 @@
     { "name": "SonderMind", "ats": "ashby", "token": "sondermind", "industry": "Healthcare", "sites": [] },
     { "name": "Ibotta", "ats": "ashby", "token": "ibotta", "industry": "Software", "sites": [] },
     {
-      "name": "Domino's", "ats": "smartrecruiters", "token": "Dominos", "industry": "Restaurants", "max_per_site": 3, "sr_mode": "cities",
+      "name": "Domino's", "ats": "smartrecruiters", "token": "Dominos", "industry": "Restaurants", "max_per_site": 2, "sr_mode": "cities",
       "sites": []
     },
     {

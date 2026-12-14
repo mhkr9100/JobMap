@@ -1,0 +1,1731 @@
+{
+ "1 ameristar blvd, st. charles, mo 63301": {
+  "lng": -90.485385,
+  "lat": 38.767701,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1 Ameristar Blvd, Saint Charles, Missouri, 63301"
+ },
+ "1 ameristar blvd, st. charles, mo, 63301": {
+  "lng": -90.485385,
+  "lat": 38.767701,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1 Ameristar Blvd, Saint Charles, Missouri, 63301"
+ },
+ "1 ameristar boulevard, saint charles, mo, 63301": {
+  "lng": -90.485385,
+  "lat": 38.767701,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1 Ameristar Blvd, Saint Charles, Missouri, 63301"
+ },
+ "1 brookings dr, st. louis, mo 63130": {
+  "lng": -90.312567,
+  "lat": 38.648999,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1 Brookings Dr, Saint Louis, Missouri, 63130"
+ },
+ "1 cermak boulevard, st. peters, mo, 63376": {
+  "lng": -90.642982,
+  "lat": 38.809035,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1 Cermak Blvd, Saint Peters, Missouri, 63376"
+ },
+ "1 innovation cir, lake saint louis, mo 63367": {
+  "lng": -90.787951,
+  "lat": 38.783796,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1 Innovation Cir, Lake Saint Louis, Missouri, 63367"
+ },
+ "1 n grand blvd, st. louis, mo 63103": {
+  "lng": -90.229585,
+  "lat": 38.633906,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1 N Grand Blvd, Saint Louis, Missouri, 63103"
+ },
+ "10109 lewis and clark boulevard, st. louis, mo, 63136": {
+  "lng": -90.239666,
+  "lat": 38.753819,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "10109 Lewis And Clark Blvd, Saint Louis, Missouri, 63136"
+ },
+ "10486 w florissant ave, st. louis, mo, 63136": {
+  "lng": -90.2793,
+  "lat": 38.76238,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "10486 W Florissant Ave, Saint Louis, Missouri, 63136"
+ },
+ "10486 west florissant avenue, st. louis, mo, 63136": {
+  "lng": -90.2793,
+  "lat": 38.76238,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "10486 W Florissant Ave, Saint Louis, Missouri, 63136"
+ },
+ "105 long road, chesterfield, mo, 63005": {
+  "lng": -90.618246,
+  "lat": 38.667487,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "105 Long Rd, Chesterfield, Missouri, 63005"
+ },
+ "107 hilltop village center drive, eureka, mo, 63025": {
+  "lng": -90.642619,
+  "lat": 38.506163,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "107 Hilltop Village Center Dr, Eureka, Missouri, 63025"
+ },
+ "1100 clark ave, st. louis, mo 63102": {
+  "lng": -90.19816,
+  "lat": 38.624718,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1100 Clark Ave, Saint Louis, Missouri, 63102"
+ },
+ "1125 columbia center drive, columbia, il, 62236": {
+  "lng": -90.21734,
+  "lat": 38.444764,
+  "score": 100,
+  "type": "StreetAddress",
+  "match": "1125 Columbia Centre Dr, Columbia, Illinois, 62236"
+ },
+ "11933 olive boulevard, creve coeur, mo, 63141": {
+  "lng": -90.446337,
+  "lat": 38.67254,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "11933 Olive Blvd, Saint Louis, Missouri, 63141"
+ },
+ "11933 olive boulevard, creve coeur, mo": {
+  "lng": -90.446337,
+  "lat": 38.67254,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "11933 Olive Blvd, Saint Louis, Missouri, 63141"
+ },
+ "11939 olive boulevard, st. louis, mo, 63141": {
+  "lng": -90.446506,
+  "lat": 38.672609,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "11939 Olive Blvd, Saint Louis, Missouri, 63141"
+ },
+ "120 e vandalia st, edwardsville, il": {
+  "lng": -89.954604,
+  "lat": 38.811335,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "120 E Vandalia St, Edwardsville, Illinois, 62025"
+ },
+ "12140 woodcrest executive dr, st. louis, mo 63141": {
+  "lng": -90.453047,
+  "lat": 38.673932,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "12140 Woodcrest Executive Dr, Saint Louis, Missouri, 63141"
+ },
+ "12317 old halls ferry road, florissant, mo, 63033": {
+  "lng": -90.269223,
+  "lat": 38.792726,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "12317 Old Halls Ferry Rd, Black Jack, Missouri, 63033"
+ },
+ "12462a natural bridge, bridgeton, mo": {
+  "lng": -90.425451,
+  "lat": 38.756042,
+  "score": 97.87,
+  "type": "PointAddress",
+  "match": "12462 Natural Bridge Rd, Bridgeton, Missouri, 63044"
+ },
+ "12501 natural bridge road, bridgeton, mo, 63044": {
+  "lng": -90.43047,
+  "lat": 38.757462,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "12501 Natural Bridge Rd, Bridgeton, Missouri, 63044"
+ },
+ "1271 main st., imperial, mo": {
+  "lng": -90.387388,
+  "lat": 38.370496,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1271 Main St, Imperial, Missouri, 63052"
+ },
+ "1302 camp jackson rd, cahokia, il, 62206": {
+  "lng": -90.172017,
+  "lat": 38.557905,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1302 Camp Jackson Rd, East Saint Louis, Illinois, 62206"
+ },
+ "13214 tesson ferry road, st. louis, mo, 63128": {
+  "lng": -90.381928,
+  "lat": 38.487206,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "13214 Tesson Ferry Rd, Saint Louis, Missouri, 63128"
+ },
+ "13728 olive boulevard, chesterfield, mo, 63017": {
+  "lng": -90.506475,
+  "lat": 38.679898,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "13728 Olive Blvd, Chesterfield, Missouri, 63017"
+ },
+ "1402 s grand blvd, st. louis, mo 63104": {
+  "lng": -90.237365,
+  "lat": 38.622156,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1402 S Grand Blvd, Saint Louis, Missouri, 63104"
+ },
+ "1430 n 13th st, saint louis, mo": {
+  "lng": -90.193915,
+  "lat": 38.640498,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1430 N 13th St, Saint Louis, Missouri, 63106"
+ },
+ "1430 n 13th st, st. louis, mo, 63106": {
+  "lng": -90.193915,
+  "lat": 38.640498,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1430 N 13th St, Saint Louis, Missouri, 63106"
+ },
+ "1444 n. kings highway, st. louis, mo": {
+  "lng": -90.260936,
+  "lat": 38.662631,
+  "score": 97.71,
+  "type": "PointAddress",
+  "match": "1444 N Kingshighway Blvd, Saint Louis, Missouri, 63113"
+ },
+ "147 e bethalto, bethalto, il": {
+  "lng": -90.037016,
+  "lat": 38.900171,
+  "score": 98.71,
+  "type": "PointAddress",
+  "match": "147 E Bethalto Dr, Bethalto, Illinois, 62010"
+ },
+ "147 east bethalto drive, bethalto, il, 62010": {
+  "lng": -90.037016,
+  "lat": 38.900171,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "147 E Bethalto Dr, Bethalto, Illinois, 62010"
+ },
+ "14764 clayton road, ballwin, mo, 63011": {
+  "lng": -90.536887,
+  "lat": 38.617938,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "14764 Clayton Rd, Ballwin, Missouri, 63011"
+ },
+ "157 pond fort trl, ste 102, lake st. louis, mo": {
+  "lng": -90.787405,
+  "lat": 38.763386,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "157 Pond Fort Trl, Lake Saint Louis, Missouri, 63367"
+ },
+ "1620 shackelford road, florissant, mo, 63031": {
+  "lng": -90.343063,
+  "lat": 38.817517,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1620 Shackelford Rd, Florissant, Missouri, 63031"
+ },
+ "1637 n warson rd, st. louis, mo 63132": {
+  "lng": -90.396731,
+  "lat": 38.69088,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1637 N Warson Rd, Saint Louis, Missouri, 63132"
+ },
+ "1655 south highway 141, fenton, mo, 63026": {
+  "lng": -90.445279,
+  "lat": 38.512285,
+  "score": 100,
+  "type": "StreetAddress",
+  "match": "1655 S Highway 141, Fenton, Missouri, 63026"
+ },
+ "1655 south highway 141, fenton, mo": {
+  "lng": -90.445279,
+  "lat": 38.512285,
+  "score": 100,
+  "type": "StreetAddress",
+  "match": "1655 S Highway 141, Fenton, Missouri, 63026"
+ },
+ "1655 south old highway 141, fenton, mo, 63026": {
+  "lng": -90.440709,
+  "lat": 38.480302,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1655 S Old Highway 141, Fenton, Missouri, 63026"
+ },
+ "18491 outlet boulevard, chesterfield, mo, 63005": {
+  "lng": -90.658787,
+  "lat": 38.675349,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "18491 Outlet Blvd, Chesterfield, Missouri, 63005"
+ },
+ "1900 north belt east, belleville, il": {
+  "lng": -89.95669,
+  "lat": 38.520331,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1900 N Belt E, Belleville, Illinois, 62221"
+ },
+ "1951 richardson road, arnold, mo": {
+  "lng": -90.384243,
+  "lat": 38.412534,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "1951 Richardson Rd, Arnold, Missouri, 63010"
+ },
+ "200 west jackson blvd., chicago, il": {
+  "lng": -87.6341,
+  "lat": 41.878437,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "200 W Jackson Blvd, Chicago, Illinois, 60606"
+ },
+ "2148 mckelvey road, maryland heights, mo, 63043": {
+  "lng": -90.452543,
+  "lat": 38.717029,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2148 McKelvey Rd, Maryland Heights, Missouri, 63043"
+ },
+ "2181 droste road, saint charles, mo, 63301": {
+  "lng": -90.51196,
+  "lat": 38.787066,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2181 Droste Rd, Saint Charles, Missouri, 63301"
+ },
+ "2201 madison ave, granite city, il": {
+  "lng": -90.142731,
+  "lat": 38.702897,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2201 Madison Ave, Granite City, Illinois, 62040"
+ },
+ "2240 west osage street, pacific, mo, 63069": {
+  "lng": -90.770803,
+  "lat": 38.484404,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2240 W Osage St, Pacific, Missouri, 63069"
+ },
+ "2256 south grand boulevard, st. louis, mo, 63104": {
+  "lng": -90.240532,
+  "lat": 38.609987,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2256 S Grand Blvd, Saint Louis, Missouri, 63104"
+ },
+ "2256 south grand boulevard, st. louis, mo, 63118": {
+  "lng": -90.240532,
+  "lat": 38.609987,
+  "score": 99.52,
+  "type": "PointAddress",
+  "match": "2256 S Grand Blvd, Saint Louis, Missouri, 63104"
+ },
+ "233 plaza drive, waterloo, il, 62298": {
+  "lng": -90.152729,
+  "lat": 38.350949,
+  "score": 98.9,
+  "type": "StreetAddressExt",
+  "match": "233 Plaza Dr, Waterloo, Illinois, 62298"
+ },
+ "2500 n hwy 67, florissant, mo": {
+  "lng": -90.306653,
+  "lat": 38.804693,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2500 N Highway 67, Florissant, Missouri, 63033"
+ },
+ "2500 north highway 67, florissant, mo, 63033": {
+  "lng": -90.306653,
+  "lat": 38.804693,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2500 N Highway 67, Florissant, Missouri, 63033"
+ },
+ "2554 gladiator drive, fenton, mo, 63026": {
+  "lng": -90.487372,
+  "lat": 38.526853,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2554 Gladiator Dr, Fenton, Missouri, 63026"
+ },
+ "2554 gladiator drive, fenton, mo": {
+  "lng": -90.487372,
+  "lat": 38.526853,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2554 Gladiator Dr, Fenton, Missouri, 63026"
+ },
+ "2711 high ridge blvd., high ridge, mo": {
+  "lng": -90.526285,
+  "lat": 38.46589,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2711 High Ridge Blvd, High Ridge, Missouri, 63049"
+ },
+ "2900 foxfield rd., st. charles, il, 60174": {
+  "lng": -88.277589,
+  "lat": 41.925555,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "2900 Foxfield Rd, Saint Charles, Illinois, 60174"
+ },
+ "304 east highway 50, o'fallon, il, 62269": {
+  "lng": -89.907848,
+  "lat": 38.584461,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "304 E Highway 50, O Fallon, Illinois, 62269"
+ },
+ "309a mid rivers mall drive, st. peters, mo, 63376": {
+  "lng": -90.623755,
+  "lat": 38.793607,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "309A Mid Rivers Mall Dr, Saint Peters, Missouri, 63376"
+ },
+ "3108 s kingshighway, st. louis, mo, 63139": {
+  "lng": -90.268837,
+  "lat": 38.604798,
+  "score": 98.84,
+  "type": "PointAddress",
+  "match": "3108 S Kingshighway Blvd, Saint Louis, Missouri, 63139"
+ },
+ "3239 lemay ferry road, st. louis, mo, 63125": {
+  "lng": -90.31669,
+  "lat": 38.513426,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "3239 Lemay Ferry Rd, Saint Louis, Missouri, 63125"
+ },
+ "3239 lemay ferry, st. louis, mo, 63125": {
+  "lng": -90.31669,
+  "lat": 38.513426,
+  "score": 98.82,
+  "type": "PointAddress",
+  "match": "3239 Lemay Ferry Rd, Saint Louis, Missouri, 63125"
+ },
+ "3304 godfrey rd, godfrey, il": {
+  "lng": -90.192842,
+  "lat": 38.936475,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "3304 Godfrey Rd, Godfrey, Illinois, 62035"
+ },
+ "3441 pheasant meadow drive, o'fallon, mo, 63368": {
+  "lng": -90.697793,
+  "lat": 38.745343,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "3441 Pheasant Meadow Dr, O Fallon, Missouri, 63368"
+ },
+ "345 clarkson rd, ellisville, mo": {
+  "lng": -90.585212,
+  "lat": 38.60373,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "345 Clarkson Rd, Ellisville, Missouri, 63011"
+ },
+ "345 clarkson road, ellisville, mo, 63011": {
+  "lng": -90.585212,
+  "lat": 38.60373,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "345 Clarkson Rd, Ellisville, Missouri, 63011"
+ },
+ "3930 lindel blvd, saint louis, mo": {
+  "lng": -90.242239,
+  "lat": 38.63898,
+  "score": 96.64,
+  "type": "PointAddress",
+  "match": "3930 Lindell Blvd, Saint Louis, Missouri, 63108"
+ },
+ "3930 lindell boulevard, st. louis, mo, 63108": {
+  "lng": -90.242239,
+  "lat": 38.63898,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "3930 Lindell Blvd, Saint Louis, Missouri, 63108"
+ },
+ "3988 maryvile rd, granite city, il": {
+  "lng": -90.103639,
+  "lat": 38.730388,
+  "score": 97.64,
+  "type": "PointAddress",
+  "match": "3988 Maryville Rd, Granite City, Illinois, 62040"
+ },
+ "400 north tucker boulevard, st. louis, mo, 63101": {
+  "lng": -90.196822,
+  "lat": 38.630574,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "400 N Tucker Blvd, Saint Louis, Missouri, 63101"
+ },
+ "4000 west main st, belleville, il": {
+  "lng": -90.019318,
+  "lat": 38.536366,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "4000 W Main St, Belleville, Illinois, 62226"
+ },
+ "4000 west main street, belleville, il, 62226": {
+  "lng": -90.019318,
+  "lat": 38.536366,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "4000 W Main St, Belleville, Illinois, 62226"
+ },
+ "4167 north saint peters parkway, st. peters, mo, 63304": {
+  "lng": -90.602426,
+  "lat": 38.746032,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "4167 N Saint Peters Pkwy, Saint Peters, Missouri, 63304"
+ },
+ "4240 duncan ave, st. louis, mo 63110": {
+  "lng": -90.251378,
+  "lat": 38.6347,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "4240 Duncan Ave, Saint Louis, Missouri, 63110"
+ },
+ "427 edwardsville road, troy, il, 62294": {
+  "lng": -89.892933,
+  "lat": 38.732575,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "427 Edwardsville Rd, Troy, Illinois, 62294"
+ },
+ "427 edwardsvillle rd, troy, il": {
+  "lng": -89.892933,
+  "lat": 38.732575,
+  "score": 98.51,
+  "type": "PointAddress",
+  "match": "427 Edwardsville Rd, Troy, Illinois, 62294"
+ },
+ "4320 hampton ave., st. louis, mo, 63109": {
+  "lng": -90.294028,
+  "lat": 38.590971,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "4320 Hampton Ave, Saint Louis, Missouri, 63109"
+ },
+ "4551 telegraph road, st. louis, mo, 63129": {
+  "lng": -90.304956,
+  "lat": 38.479572,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "4551 Telegraph Rd, Saint Louis, Missouri, 63129"
+ },
+ "485 south kirkwood road, kirkwood, mo, 63122": {
+  "lng": -90.406971,
+  "lat": 38.574704,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "485 S Kirkwood Rd, Saint Louis, Missouri, 63122"
+ },
+ "4996 il-159, maryville, il, 62062": {
+  "lng": -89.956068,
+  "lat": 38.739195,
+  "score": 97.03,
+  "type": "PointAddress",
+  "match": "4996 S State Route 159, Glen Carbon, Illinois, 62034"
+ },
+ "4996 illinois 159, glen carbon, il, 62034": {
+  "lng": -89.956068,
+  "lat": 38.739195,
+  "score": 99.54,
+  "type": "PointAddress",
+  "match": "4996 S State Route 159, Glen Carbon, Illinois, 62034"
+ },
+ "500 west pearce blvd, wentzville, mo": {
+  "lng": -90.859474,
+  "lat": 38.810214,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "500 W Pearce Blvd, Wentzville, Missouri, 63385"
+ },
+ "500 west pearce boulevard, wentzville, mo, 63385": {
+  "lng": -90.859474,
+  "lat": 38.810214,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "500 W Pearce Blvd, Wentzville, Missouri, 63385"
+ },
+ "508 scott dr, scott afb, il 62225": {
+  "lng": -89.86555,
+  "lat": 38.537468,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "508 Scott Dr, Scott Air Force Base, Illinois, 62225"
+ },
+ "5201 grand boulevard, st. louis, mo, 63111": {
+  "lng": -90.252284,
+  "lat": 38.571619,
+  "score": 99.55,
+  "type": "PointAddress",
+  "match": "5201 S Grand Blvd, Saint Louis, Missouri, 63111"
+ },
+ "533 maryville university dr, st. louis, mo 63141": {
+  "lng": -90.507942,
+  "lat": 38.642853,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "533 Maryville University Dr, Saint Louis, Missouri, 63141"
+ },
+ "5421 chippewa st, saint louis, mo": {
+  "lng": -90.284016,
+  "lat": 38.592642,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "5421 Chippewa St, Saint Louis, Missouri, 63109"
+ },
+ "5519 north illinois, fairview heights, il": {
+  "lng": -89.985337,
+  "lat": 38.582952,
+  "score": 98.71,
+  "type": "PointAddress",
+  "match": "5519 N Illinois St, Fairview Heights, Illinois, 62208"
+ },
+ "5561 telegraph road, st. louis, mo, 63129": {
+  "lng": -90.307201,
+  "lat": 38.471295,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "5561 Telegraph Rd, Saint Louis, Missouri, 63129"
+ },
+ "5661 telegraph road, st. louis, mo, 63129": {
+  "lng": -90.30631,
+  "lat": 38.466601,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "5661 Telegraph Rd, Saint Louis, Missouri, 63129"
+ },
+ "585 south kirkwood road, kirkwood, mo, 63122": {
+  "lng": -90.406599,
+  "lat": 38.573272,
+  "score": 100,
+  "type": "StreetAddress",
+  "match": "585 S Kirkwood Rd, Saint Louis, Missouri, 63122"
+ },
+ "601 fountain lakes blvd, st. charles, mo 63301": {
+  "lng": -90.525993,
+  "lat": 38.827829,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "601 Fountain Lakes Blvd, Saint Charles, Missouri, 63301"
+ },
+ "608 vandalia st, collinsville, il": {
+  "lng": -89.98241,
+  "lat": 38.677503,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "608 Vandalia St, Collinsville, Illinois, 62234"
+ },
+ "660 s euclid ave, st. louis, mo 63110": {
+  "lng": -90.262932,
+  "lat": 38.63443,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "660 S Euclid Ave, Saint Louis, Missouri, 63110"
+ },
+ "667 big bend road, manchester, mo, 63021": {
+  "lng": -90.522547,
+  "lat": 38.5692,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "667 Big Bend Rd, Manchester, Missouri, 63021"
+ },
+ "6750 tyson valley rd, eureka, mo 63025": {
+  "lng": -90.553444,
+  "lat": 38.514881,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "6750 Tyson Valley Rd, Eureka, Missouri, 63025"
+ },
+ "6963 olive boulevard, university city, mo, 63130": {
+  "lng": -90.315165,
+  "lat": 38.665591,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "6963 Olive Blvd, Saint Louis, Missouri, 63130"
+ },
+ "700 rosedale ave, st. louis, mo 63112": {
+  "lng": -90.297071,
+  "lat": 38.657865,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "700 Rosedale Ave, Saint Louis, Missouri, 63112"
+ },
+ "7018 pershing avenue, st. louis, mo, 63130": {
+  "lng": -90.315643,
+  "lat": 38.65208,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "7018 Pershing Ave, Saint Louis, Missouri, 63130"
+ },
+ "7018 pershing avenue, university city, mo, 63130": {
+  "lng": -90.315643,
+  "lat": 38.65208,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "7018 Pershing Ave, Saint Louis, Missouri, 63130"
+ },
+ "710 n tucker blvd, st. louis, mo 63101": {
+  "lng": -90.195661,
+  "lat": 38.632754,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "710 N Tucker Blvd, Saint Louis, Missouri, 63101"
+ },
+ "721 emerson rd, st. louis, mo 63141": {
+  "lng": -90.447847,
+  "lat": 38.670303,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "721 Emerson Rd, Saint Louis, Missouri, 63141"
+ },
+ "7240 natural bridge rd, normandy, mo": {
+  "lng": -90.294379,
+  "lat": 38.70227,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "7240 Natural Bridge Rd, Saint Louis, Missouri, 63121"
+ },
+ "7259 manchester road, maplewood, mo, 63143": {
+  "lng": -90.316592,
+  "lat": 38.613843,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "7259 Manchester Rd, Saint Louis, Missouri, 63143"
+ },
+ "7425 forsyth blvd, clayton, mo 63105": {
+  "lng": -90.329126,
+  "lat": 38.649591,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "7425 Forsyth Blvd, Saint Louis, Missouri, 63105"
+ },
+ "802 kingshighway boulevard, st. louis, mo, 63108": {
+  "lng": -90.262885,
+  "lat": 38.652863,
+  "score": 99.55,
+  "type": "PointAddress",
+  "match": "802 N Kingshighway Blvd, Saint Louis, Missouri, 63108"
+ },
+ "8426 north lindbergh boulevard, florissant, mo, 63031": {
+  "lng": -90.341877,
+  "lat": 38.793449,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "8426 N Lindbergh Blvd, Florissant, Missouri, 63031"
+ },
+ "8442 n lindbergh blvd, florissant, mo": {
+  "lng": -90.341354,
+  "lat": 38.793912,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "8442 N Lindbergh Blvd, Florissant, Missouri, 63031"
+ },
+ "8544 watson road, st. louis, mo, 63119": {
+  "lng": -90.357351,
+  "lat": 38.564892,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "8544 Watson Rd, Saint Louis, Missouri, 63119"
+ },
+ "8760 veterans memorial parkway, o'fallon, mo, 63366": {
+  "lng": -90.70422,
+  "lat": 38.798284,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "8760 Veterans Memorial Pkwy, O Fallon, Missouri, 63366"
+ },
+ "8760 veterans memorial pkwy, o'fallon, mo": {
+  "lng": -90.70422,
+  "lat": 38.798284,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "8760 Veterans Memorial Pkwy, O Fallon, Missouri, 63366"
+ },
+ "8814 gravois road, st. louis, mo, 63123": {
+  "lng": -90.31008,
+  "lat": 38.556015,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "8814 Gravois Rd, Saint Louis, Missouri, 63123"
+ },
+ "900 n tucker blvd, st. louis, mo 63101": {
+  "lng": -90.195232,
+  "lat": 38.634709,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "900 N Tucker Blvd, Saint Louis, Missouri, 63101"
+ },
+ "9432 natural bridge road, berkeley, mo, 63134": {
+  "lng": -90.339576,
+  "lat": 38.725492,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9432 Natural Bridge Rd, Saint Louis, Missouri, 63134"
+ },
+ "9511 lackland road, overland, mo, 63114": {
+  "lng": -90.366704,
+  "lat": 38.701054,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9511 Lackland Rd, Saint Louis, Missouri, 63114"
+ },
+ "9605 manchester rd, rock hill, mo": {
+  "lng": -90.366129,
+  "lat": 38.609289,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9605 Manchester Rd, Saint Louis, Missouri, 63119"
+ },
+ "9605 manchester road, st. louis, mo, 63119": {
+  "lng": -90.366129,
+  "lat": 38.609289,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9605 Manchester Rd, Saint Louis, Missouri, 63119"
+ },
+ "9620 olive blvd, olivette, mo": {
+  "lng": -90.386042,
+  "lat": 38.673406,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9620 Olive Blvd, Saint Louis, Missouri, 63132"
+ },
+ "9620 olive boulevard, olivette, mo, 63132": {
+  "lng": -90.386042,
+  "lat": 38.673406,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9620 Olive Blvd, Saint Louis, Missouri, 63132"
+ },
+ "9785 hayden dr, mascoutah, il": {
+  "lng": -89.807673,
+  "lat": 38.556746,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9785 Hayden Dr, Mascoutah, Illinois, 62258"
+ },
+ "9785 hayden dr., mascoutah, il": {
+  "lng": -89.807673,
+  "lat": 38.556746,
+  "score": 100,
+  "type": "PointAddress",
+  "match": "9785 Hayden Dr, Mascoutah, Illinois, 62258"
+ },
+ "ameristar boulevard 1, saint charles, mo, 63301": {
+  "lng": -90.485385,
+  "lat": 38.767701,
+  "score": 99.5,
+  "type": "PointAddress",
+  "match": "1 Ameristar Blvd, Saint Charles, Missouri, 63301"
+ },
+ "aurora, il": {
+  "lng": -88.309507,
+  "lat": 41.75527,
+  "score": 100,
+  "type": "Locality",
+  "match": "Aurora, Illinois"
+ },
+ "aurora, mo": {
+  "lng": -93.718073,
+  "lat": 36.970659,
+  "score": 100,
+  "type": "Locality",
+  "match": "Aurora, Missouri"
+ },
+ "ballwin, mo": {
+  "lng": -90.544918,
+  "lat": 38.595104,
+  "score": 100,
+  "type": "Locality",
+  "match": "Ballwin, Missouri"
+ },
+ "barnhart, mo": {
+  "lng": -90.393405,
+  "lat": 38.341267,
+  "score": 100,
+  "type": "Locality",
+  "match": "Barnhart, Missouri"
+ },
+ "barrington, il": {
+  "lng": -88.126327,
+  "lat": 42.15017,
+  "score": 100,
+  "type": "Locality",
+  "match": "Barrington, Illinois"
+ },
+ "belleville, il": {
+  "lng": -89.984229,
+  "lat": 38.512629,
+  "score": 100,
+  "type": "Locality",
+  "match": "Belleville, Illinois"
+ },
+ "belton, mo": {
+  "lng": -94.532332,
+  "lat": 38.814608,
+  "score": 100,
+  "type": "Locality",
+  "match": "Belton, Missouri"
+ },
+ "bloomington, il": {
+  "lng": -88.993221,
+  "lat": 40.477092,
+  "score": 100,
+  "type": "Locality",
+  "match": "Bloomington, Illinois"
+ },
+ "blue springs, mo": {
+  "lng": -94.276029,
+  "lat": 39.0239,
+  "score": 100,
+  "type": "Locality",
+  "match": "Blue Springs, Missouri"
+ },
+ "bolivar, mo": {
+  "lng": -93.41462,
+  "lat": 37.613929,
+  "score": 100,
+  "type": "Locality",
+  "match": "Bolivar, Missouri"
+ },
+ "boonville, mo": {
+  "lng": -92.743213,
+  "lat": 38.97354,
+  "score": 100,
+  "type": "Locality",
+  "match": "Boonville, Missouri"
+ },
+ "bourbonnais, il": {
+  "lng": -87.890769,
+  "lat": 41.161637,
+  "score": 100,
+  "type": "Locality",
+  "match": "Bourbonnais, Illinois"
+ },
+ "california, mo": {
+  "lng": -92.566292,
+  "lat": 38.636168,
+  "score": 100,
+  "type": "Locality",
+  "match": "California, Missouri"
+ },
+ "camdenton, mo": {
+  "lng": -92.744233,
+  "lat": 38.009226,
+  "score": 100,
+  "type": "Locality",
+  "match": "Camdenton, Missouri"
+ },
+ "cape girardeau, mo": {
+  "lng": -89.552407,
+  "lat": 37.313167,
+  "score": 100,
+  "type": "Locality",
+  "match": "Cape Girardeau, Missouri"
+ },
+ "centralia, mo": {
+  "lng": -92.138879,
+  "lat": 39.211581,
+  "score": 100,
+  "type": "Locality",
+  "match": "Centralia, Missouri"
+ },
+ "champaign, il": {
+  "lng": -88.243522,
+  "lat": 40.116328,
+  "score": 100,
+  "type": "Locality",
+  "match": "Champaign, Illinois"
+ },
+ "chesterfield, mo": {
+  "lng": -90.543304,
+  "lat": 38.662366,
+  "score": 100,
+  "type": "Locality",
+  "match": "Chesterfield, Missouri"
+ },
+ "chi - northlake, il": {
+  "lng": -87.893809,
+  "lat": 41.916008,
+  "score": 91.43,
+  "type": "Locality",
+  "match": "Northlake, Illinois"
+ },
+ "chicago , il": {
+  "lng": -87.632398,
+  "lat": 41.883229,
+  "score": 100,
+  "type": "Locality",
+  "match": "Chicago, Illinois"
+ },
+ "chicago, il": {
+  "lng": -87.632398,
+  "lat": 41.883229,
+  "score": 100,
+  "type": "Locality",
+  "match": "Chicago, Illinois"
+ },
+ "cicero, il": {
+  "lng": -87.749156,
+  "lat": 41.851159,
+  "score": 100,
+  "type": "Locality",
+  "match": "Cicero, Illinois"
+ },
+ "columbia, mo": {
+  "lng": -92.328594,
+  "lat": 38.951551,
+  "score": 100,
+  "type": "Locality",
+  "match": "Columbia, Missouri"
+ },
+ "country, mo": {
+  "lng": -90.486104,
+  "lat": 38.772032,
+  "score": 100,
+  "type": "POI",
+  "match": "Country"
+ },
+ "creve coeur, mo": {
+  "lng": -90.42915,
+  "lat": 38.661066,
+  "score": 100,
+  "type": "Locality",
+  "match": "Creve Coeur, Missouri"
+ },
+ "darien, il": {
+  "lng": -87.983943,
+  "lat": 41.744588,
+  "score": 100,
+  "type": "Locality",
+  "match": "Darien, Illinois"
+ },
+ "decatur, il": {
+  "lng": -88.955851,
+  "lat": 39.841454,
+  "score": 100,
+  "type": "Locality",
+  "match": "Decatur, Illinois"
+ },
+ "deerfield, il": {
+  "lng": -87.845735,
+  "lat": 42.167311,
+  "score": 100,
+  "type": "Locality",
+  "match": "Deerfield, Illinois"
+ },
+ "dixon, il": {
+  "lng": -89.483511,
+  "lat": 41.848723,
+  "score": 100,
+  "type": "Locality",
+  "match": "Dixon, Illinois"
+ },
+ "downers grove, il": {
+  "lng": -88.011134,
+  "lat": 41.808855,
+  "score": 100,
+  "type": "Locality",
+  "match": "Downers Grove, Illinois"
+ },
+ "downtown naperville, il": {
+  "lng": -88.149553,
+  "lat": 41.77297,
+  "score": 100,
+  "type": "Locality",
+  "match": "Downtown Naperville, Naperville, Illinois"
+ },
+ "earth city, mo": {
+  "lng": -90.467147,
+  "lat": 38.768604,
+  "score": 100,
+  "type": "Locality",
+  "match": "Earth City, Missouri"
+ },
+ "edwardsville, il": {
+  "lng": -89.955724,
+  "lat": 38.811309,
+  "score": 100,
+  "type": "Locality",
+  "match": "Edwardsville, Illinois"
+ },
+ "eldon, mo": {
+  "lng": -92.581411,
+  "lat": 38.346872,
+  "score": 100,
+  "type": "Locality",
+  "match": "Eldon, Missouri"
+ },
+ "ellisville, mo": {
+  "lng": -90.589522,
+  "lat": 38.595561,
+  "score": 100,
+  "type": "Locality",
+  "match": "Ellisville, Missouri"
+ },
+ "elmhurst, il": {
+  "lng": -87.939951,
+  "lat": 41.902123,
+  "score": 100,
+  "type": "Locality",
+  "match": "Elmhurst, Illinois"
+ },
+ "eureka, mo": {
+  "lng": -90.627978,
+  "lat": 38.502811,
+  "score": 100,
+  "type": "Locality",
+  "match": "Eureka, Missouri"
+ },
+ "evanston, il": {
+  "lng": -87.687866,
+  "lat": 42.052157,
+  "score": 100,
+  "type": "Locality",
+  "match": "Evanston, Illinois"
+ },
+ "fenton, mo": {
+  "lng": -90.436736,
+  "lat": 38.512347,
+  "score": 100,
+  "type": "Locality",
+  "match": "Fenton, Missouri"
+ },
+ "festus, mo": {
+  "lng": -90.395434,
+  "lat": 38.219667,
+  "score": 100,
+  "type": "Locality",
+  "match": "Festus, Missouri"
+ },
+ "fulton, mo": {
+  "lng": -91.944662,
+  "lat": 38.844393,
+  "score": 100,
+  "type": "Locality",
+  "match": "Fulton, Missouri"
+ },
+ "geneva, il": {
+  "lng": -88.305095,
+  "lat": 41.887556,
+  "score": 100,
+  "type": "Locality",
+  "match": "Geneva, Illinois"
+ },
+ "gladstone, mo": {
+  "lng": -94.562402,
+  "lat": 39.209984,
+  "score": 100,
+  "type": "Locality",
+  "match": "Gladstone, Missouri"
+ },
+ "glendale heights, il": {
+  "lng": -88.081411,
+  "lat": 41.917518,
+  "score": 100,
+  "type": "Locality",
+  "match": "Glendale Heights, Illinois"
+ },
+ "glenview, il": {
+  "lng": -87.798538,
+  "lat": 42.076916,
+  "score": 100,
+  "type": "Locality",
+  "match": "Glenview, Illinois"
+ },
+ "grain valley, mo": {
+  "lng": -94.204129,
+  "lat": 39.019565,
+  "score": 100,
+  "type": "Locality",
+  "match": "Grain Valley, Missouri"
+ },
+ "grayville, il": {
+  "lng": -87.995274,
+  "lat": 38.269457,
+  "score": 100,
+  "type": "Locality",
+  "match": "Grayville, Illinois"
+ },
+ "harrisonville, mo": {
+  "lng": -94.349513,
+  "lat": 38.653157,
+  "score": 100,
+  "type": "Locality",
+  "match": "Harrisonville, Missouri"
+ },
+ "hazelwood, mo": {
+  "lng": -90.390119,
+  "lat": 38.785254,
+  "score": 100,
+  "type": "Locality",
+  "match": "Hazelwood, Missouri"
+ },
+ "highland park, il": {
+  "lng": -87.802108,
+  "lat": 42.184679,
+  "score": 100,
+  "type": "Locality",
+  "match": "Highland Park, Illinois"
+ },
+ "hinsdale, il": {
+  "lng": -87.927236,
+  "lat": 41.803685,
+  "score": 100,
+  "type": "Locality",
+  "match": "Hinsdale, Illinois"
+ },
+ "hoffman estates, il": {
+  "lng": -88.122937,
+  "lat": 42.062963,
+  "score": 100,
+  "type": "Locality",
+  "match": "Hoffman Estates, Illinois"
+ },
+ "holden, mo": {
+  "lng": -93.988846,
+  "lat": 38.712947,
+  "score": 100,
+  "type": "Locality",
+  "match": "Holden, Missouri"
+ },
+ "illinois, il": {
+  "lng": -89.158651,
+  "lat": 40.114047,
+  "score": 100,
+  "type": "Locality",
+  "match": "Illinois"
+ },
+ "independence, mo": {
+  "lng": -94.414913,
+  "lat": 39.092752,
+  "score": 100,
+  "type": "Locality",
+  "match": "Independence, Missouri"
+ },
+ "jackson, mo": {
+  "lng": -89.650623,
+  "lat": 37.380644,
+  "score": 100,
+  "type": "Locality",
+  "match": "Jackson, Missouri"
+ },
+ "jefferson city, mo": {
+  "lng": -92.174868,
+  "lat": 38.576911,
+  "score": 100,
+  "type": "Locality",
+  "match": "Jefferson City, Missouri"
+ },
+ "joliet, il": {
+  "lng": -88.082979,
+  "lat": 41.524956,
+  "score": 100,
+  "type": "Locality",
+  "match": "Joliet, Illinois"
+ },
+ "joplin, mo": {
+  "lng": -94.512248,
+  "lat": 37.087628,
+  "score": 100,
+  "type": "Locality",
+  "match": "Joplin, Missouri"
+ },
+ "kansas city, mo": {
+  "lng": -94.578559,
+  "lat": 39.099792,
+  "score": 100,
+  "type": "Locality",
+  "match": "Kansas City, Missouri"
+ },
+ "kansas, mo": {
+  "lng": -94.57857,
+  "lat": 39.09973,
+  "score": 100,
+  "type": "Locality",
+  "match": "Kansas, Missouri"
+ },
+ "kingdom city, mo": {
+  "lng": -91.940411,
+  "lat": 38.941252,
+  "score": 100,
+  "type": "Locality",
+  "match": "Kingdom City, Missouri"
+ },
+ "kirkwood, mo": {
+  "lng": -90.406286,
+  "lat": 38.583286,
+  "score": 100,
+  "type": "Locality",
+  "match": "Kirkwood, Missouri"
+ },
+ "lake ozark, mo": {
+  "lng": -92.624472,
+  "lat": 38.180421,
+  "score": 100,
+  "type": "Locality",
+  "match": "Lake Ozark, Missouri"
+ },
+ "lake saint louis, mo": {
+  "lng": -90.805328,
+  "lat": 38.802217,
+  "score": 100,
+  "type": "Locality",
+  "match": "Lake St. Louis, Missouri"
+ },
+ "lebanon, mo": {
+  "lng": -92.664006,
+  "lat": 37.675429,
+  "score": 100,
+  "type": "Locality",
+  "match": "Lebanon, Missouri"
+ },
+ "lees summit, mo": {
+  "lng": -94.38326,
+  "lat": 38.91764,
+  "score": 100,
+  "type": "Locality",
+  "match": "Lees Summit, Missouri"
+ },
+ "liberty, mo": {
+  "lng": -94.418465,
+  "lat": 39.244739,
+  "score": 100,
+  "type": "Locality",
+  "match": "Liberty, Missouri"
+ },
+ "lisle, il": {
+  "lng": -88.074781,
+  "lat": 41.801252,
+  "score": 100,
+  "type": "Locality",
+  "match": "Lisle, Illinois"
+ },
+ "lombard, il": {
+  "lng": -88.019343,
+  "lat": 41.87485,
+  "score": 100,
+  "type": "Locality",
+  "match": "Lombard, Illinois"
+ },
+ "madison, il": {
+  "lng": -90.155226,
+  "lat": 38.682288,
+  "score": 100,
+  "type": "Locality",
+  "match": "Madison, Illinois"
+ },
+ "mansfield, mo": {
+  "lng": -92.582634,
+  "lat": 37.10722,
+  "score": 100,
+  "type": "Locality",
+  "match": "Mansfield, Missouri"
+ },
+ "maryland heights, mo": {
+  "lng": -90.468205,
+  "lat": 38.712245,
+  "score": 100,
+  "type": "Locality",
+  "match": "Maryland Heights, Missouri"
+ },
+ "monett, mo": {
+  "lng": -93.923316,
+  "lat": 36.92085,
+  "score": 100,
+  "type": "Locality",
+  "match": "Monett, Missouri"
+ },
+ "mundelein, il": {
+  "lng": -88.005508,
+  "lat": 42.269605,
+  "score": 100,
+  "type": "Locality",
+  "match": "Mundelein, Illinois"
+ },
+ "naperville, il": {
+  "lng": -88.147999,
+  "lat": 41.771495,
+  "score": 100,
+  "type": "Locality",
+  "match": "Naperville, Illinois"
+ },
+ "neosho, mo": {
+  "lng": -94.383379,
+  "lat": 36.858215,
+  "score": 100,
+  "type": "Locality",
+  "match": "Neosho, Missouri"
+ },
+ "nevada, mo": {
+  "lng": -94.359373,
+  "lat": 37.837233,
+  "score": 100,
+  "type": "Locality",
+  "match": "Nevada, Missouri"
+ },
+ "new lenox, il": {
+  "lng": -87.965768,
+  "lat": 41.51216,
+  "score": 100,
+  "type": "Locality",
+  "match": "New Lenox, Illinois"
+ },
+ "nixa, mo": {
+  "lng": -93.300371,
+  "lat": 37.047383,
+  "score": 100,
+  "type": "Locality",
+  "match": "Nixa, Missouri"
+ },
+ "northbrook, il": {
+  "lng": -87.831558,
+  "lat": 42.130979,
+  "score": 100,
+  "type": "Locality",
+  "match": "Northbrook, Illinois"
+ },
+ "northlake, il": {
+  "lng": -87.893809,
+  "lat": 41.916008,
+  "score": 100,
+  "type": "Locality",
+  "match": "Northlake, Illinois"
+ },
+ "o'fallon, il": {
+  "lng": -89.910865,
+  "lat": 38.590174,
+  "score": 100,
+  "type": "Locality",
+  "match": "O'Fallon, Illinois"
+ },
+ "o'fallon, mo": {
+  "lng": -90.699957,
+  "lat": 38.808644,
+  "score": 100,
+  "type": "Locality",
+  "match": "O'Fallon, Missouri"
+ },
+ "oak brook, il": {
+  "lng": -87.928668,
+  "lat": 41.832946,
+  "score": 100,
+  "type": "Locality",
+  "match": "Oak Brook, Illinois"
+ },
+ "oak park, il": {
+  "lng": -87.794492,
+  "lat": 41.88865,
+  "score": 100,
+  "type": "Locality",
+  "match": "Oak Park, Illinois"
+ },
+ "orland park, il": {
+  "lng": -87.851282,
+  "lat": 41.623192,
+  "score": 100,
+  "type": "Locality",
+  "match": "Orland Park, Illinois"
+ },
+ "osage beach, mo": {
+  "lng": -92.621368,
+  "lat": 38.147383,
+  "score": 100,
+  "type": "Locality",
+  "match": "Osage Beach, Missouri"
+ },
+ "oswego, il": {
+  "lng": -88.350167,
+  "lat": 41.684593,
+  "score": 100,
+  "type": "Locality",
+  "match": "Oswego, Illinois"
+ },
+ "ozark, mo": {
+  "lng": -93.211075,
+  "lat": 37.025476,
+  "score": 100,
+  "type": "Locality",
+  "match": "Ozark, Missouri"
+ },
+ "park ridge, il": {
+  "lng": -87.835869,
+  "lat": 42.011007,
+  "score": 100,
+  "type": "Locality",
+  "match": "Park Ridge, Illinois"
+ },
+ "peoria, il": {
+  "lng": -89.590362,
+  "lat": 40.694592,
+  "score": 100,
+  "type": "Locality",
+  "match": "Peoria, Illinois"
+ },
+ "plainfield, il": {
+  "lng": -88.20075,
+  "lat": 41.608547,
+  "score": 100,
+  "type": "Locality",
+  "match": "Plainfield, Illinois"
+ },
+ "platte city, mo": {
+  "lng": -94.779664,
+  "lat": 39.367256,
+  "score": 100,
+  "type": "Locality",
+  "match": "Platte City, Missouri"
+ },
+ "poplar bluff, mo": {
+  "lng": -90.402334,
+  "lat": 36.764901,
+  "score": 100,
+  "type": "Locality",
+  "match": "Poplar Bluff, Missouri"
+ },
+ "remote, il": {
+  "lng": -123.892696,
+  "lat": 43.006146,
+  "score": 96.53,
+  "type": "Locality",
+  "match": "Remote, Oregon"
+ },
+ "rolla, mo": {
+  "lng": -91.772551,
+  "lat": 37.951497,
+  "score": 100,
+  "type": "Locality",
+  "match": "Rolla, Missouri"
+ },
+ "saint charles, mo": {
+  "lng": -90.486926,
+  "lat": 38.781153,
+  "score": 100,
+  "type": "Locality",
+  "match": "St. Charles, Missouri"
+ },
+ "saint peters, mo": {
+  "lng": -90.578334,
+  "lat": 38.77886,
+  "score": 100,
+  "type": "Locality",
+  "match": "St. Peters, Missouri"
+ },
+ "schaumburg, il": {
+  "lng": -88.069704,
+  "lat": 42.026246,
+  "score": 100,
+  "type": "Locality",
+  "match": "Schaumburg, Illinois"
+ },
+ "scott afb, il": {
+  "lng": -89.864569,
+  "lat": 38.536962,
+  "score": 100,
+  "type": "Locality",
+  "match": "Scott Air Force Base, Illinois"
+ },
+ "skokie, il": {
+  "lng": -87.754692,
+  "lat": 42.026307,
+  "score": 100,
+  "type": "Locality",
+  "match": "Skokie, Illinois"
+ },
+ "springfield, il": {
+  "lng": -89.643624,
+  "lat": 39.79936,
+  "score": 100,
+  "type": "Locality",
+  "match": "Springfield, Illinois"
+ },
+ "springfield, mo": {
+  "lng": -93.292361,
+  "lat": 37.215521,
+  "score": 100,
+  "type": "Locality",
+  "match": "Springfield, Missouri"
+ },
+ "st. charles, il": {
+  "lng": -88.315573,
+  "lat": 41.913374,
+  "score": 100,
+  "type": "Locality",
+  "match": "St. Charles, Illinois"
+ },
+ "st. charles, mo": {
+  "lng": -90.486926,
+  "lat": 38.781153,
+  "score": 100,
+  "type": "Locality",
+  "match": "St. Charles, Missouri"
+ },
+ "st. louis, mo": {
+  "lng": -90.200985,
+  "lat": 38.635355,
+  "score": 100,
+  "type": "Locality",
+  "match": "St. Louis, Missouri"
+ },
+ "stockton, mo": {
+  "lng": -93.796207,
+  "lat": 37.69655,
+  "score": 100,
+  "type": "Locality",
+  "match": "Stockton, Missouri"
+ },
+ "strafford, mo": {
+  "lng": -93.118506,
+  "lat": 37.268339,
+  "score": 100,
+  "type": "Locality",
+  "match": "Strafford, Missouri"
+ },
+ "the hills, il": {
+  "lng": -87.6443,
+  "lat": 41.921,
+  "score": 100,
+  "type": "POI",
+  "match": "The Hill"
+ },
+ "town and country, mo": {
+  "lng": -90.463308,
+  "lat": 38.611892,
+  "score": 100,
+  "type": "Locality",
+  "match": "Town and Country, Missouri"
+ },
+ "troy, mo": {
+  "lng": -90.981261,
+  "lat": 38.979534,
+  "score": 100,
+  "type": "Locality",
+  "match": "Troy, Missouri"
+ },
+ "uni park, il": {
+  "lng": -87.678022,
+  "lat": 41.436946,
+  "score": 100,
+  "type": "Locality",
+  "match": "University Park, Illinois"
+ },
+ "university park, il": {
+  "lng": -87.678022,
+  "lat": 41.436946,
+  "score": 100,
+  "type": "Locality",
+  "match": "University Park, Illinois"
+ },
+ "urbana, il": {
+  "lng": -88.207457,
+  "lat": 40.112458,
+  "score": 100,
+  "type": "Locality",
+  "match": "Urbana, Illinois"
+ },
+ "vernon hills, il": {
+  "lng": -87.959592,
+  "lat": 42.238684,
+  "score": 100,
+  "type": "Locality",
+  "match": "Vernon Hills, Illinois"
+ },
+ "versailles, mo": {
+  "lng": -92.842415,
+  "lat": 38.426005,
+  "score": 100,
+  "type": "Locality",
+  "match": "Versailles, Missouri"
+ },
+ "vienna, mo": {
+  "lng": -91.948675,
+  "lat": 38.18824,
+  "score": 100,
+  "type": "Locality",
+  "match": "Vienna, Missouri"
+ },
+ "washington, mo": {
+  "lng": -91.013097,
+  "lat": 38.556548,
+  "score": 100,
+  "type": "Locality",
+  "match": "Washington, Missouri"
+ },
+ "waynesville, mo": {
+  "lng": -92.210215,
+  "lat": 37.825018,
+  "score": 100,
+  "type": "Locality",
+  "match": "Waynesville, Missouri"
+ },
+ "western springs, il": {
+  "lng": -87.898449,
+  "lat": 41.804444,
+  "score": 100,
+  "type": "Locality",
+  "match": "Western Springs, Illinois"
+ },
+ "westphalia, mo": {
+  "lng": -91.998102,
+  "lat": 38.438659,
+  "score": 100,
+  "type": "Locality",
+  "match": "Westphalia, Missouri"
+ },
+ "westport plaza, maryland heights, mo": {
+  "lng": -90.445856,
+  "lat": 38.701465,
+  "score": 100,
+  "type": "StreetName",
+  "match": "Westport Plz, Saint Louis, Missouri, 63146"
+ },
+ "wheaton, il": {
+  "lng": -88.106633,
+  "lat": 41.866128,
+  "score": 100,
+  "type": "Locality",
+  "match": "Wheaton, Illinois"
+ },
+ "wood river, il": {
+  "lng": -90.093686,
+  "lat": 38.860164,
+  "score": 100,
+  "type": "Locality",
+  "match": "Wood River, Illinois"
+ },
+ "woodstock, il": {
+  "lng": -88.443025,
+  "lat": 42.319345,
+  "score": 100,
+  "type": "Locality",
+  "match": "Woodstock, Illinois"
+ }
+}
