@@ -11,7 +11,7 @@ region; the bundled jobs are made up.
   building, with a link to the listing, directions, and Save / Mark applied. The search and the open
   place are kept in the URL, so they can be bookmarked or shared.
 - **`/fly` — the 3D city.** An illustrated 3D St. Louis built from free map data, which you can fly
-  over, drive through or walk around. Every hiring building has a glowing beam. Get close and its sign
+  over, drive, cycle or walk through. Every hiring building has a glowing beam. Get close and its sign
   opens into a board of its real postings (title, pay, hybrid, new), each linking to the listing. Light
   presets (golden hour, dusk, night with lit windows, day), trees in the parks, a round corner map,
   compass and speed / altitude readouts.
@@ -209,9 +209,9 @@ and limits. Check them before putting a copy of JobMap on the public internet.
 
 | Key | Action |
 | --- | --- |
-| 1 / 2 / 3 | Fly / drive / walk |
-| ↑ ↓ / ← → | Pitch / roll (flying); go, brake and turn (driving, walking) |
-| A D / W S | Rudder / throttle (flying); turn / go and brake (driving, walking) |
+| 1 / 2 / 3 / 4 | Fly / drive / bike / walk |
+| ↑ ↓ / ← → | Pitch / roll (flying); go, brake and turn (on the ground) |
+| A D / W S | Rudder / throttle (flying); turn / go and brake (on the ground) |
 | T | Light: golden hour, dusk, night, day |
 | G | Ground: illustrated map, satellite photos, street map |
 | Click a pin, or E | Open the jobs at the nearest hiring building |
@@ -232,9 +232,9 @@ above the ground.
 - `src/components/explore/`: the jobs map page (`JobExplorer.tsx`) and its MapLibre map (`ExploreMap.tsx`).
 - `src/components/jobs/PlaceCard.tsx`: the job card shared by the map and the fly view.
 - `src/lib/places.ts` (jobs grouped by building), `jobFilters.ts`, `tracker.ts` (saved / applied).
-- `src/lib/flight/`: the three.js 3D view: `engine.ts` (flying, driving, walking, light presets),
+- `src/lib/flight/`: the three.js 3D view: `engine.ts` (flying, driving, cycling, walking, light presets),
   `world.ts` (ground and buildings), `illustratedGround.ts` (the drawn map ground),
-  `buildingStreamer.ts` (buildings with windows, and trees from `trees.ts`), `vehicles.ts` (car and
+  `buildingStreamer.ts` (buildings with windows, and trees from `trees.ts`), `vehicles.ts` (car, bike and
   walker), `jobs.ts` (beams, pins and posting boards). `src/components/flight/` holds its HUD and corner map.
 - `src/app/map`, `src/components/jobmap/`, `src/components/MapView.tsx`: the classic Mapbox view.
 - `src/app/admin`, `src/app/api/admin/`: the admin page and its API.

@@ -2,13 +2,13 @@ import * as THREE from "three";
 import { createPlane, type PlaneModel } from "./plane";
 import { createGoogleWorld, createSatelliteWorld, fromLocal, toLocal, type GroundStyle, type World } from "./world";
 import { JobLayer, type JobEvent } from "./jobs";
-import { createCar, createWalker, type GroundModel } from "./vehicles";
+import { createBike, createCar, createWalker, type GroundModel } from "./vehicles";
 import type { Job } from "@/types";
 import { REGION_NAME, REGION_RADIUS_M } from "../region";
 
 export type CameraMode = "chase" | "far" | "cockpit";
 /** How you get around: the plane, a car on the streets, or on foot. */
-export type TravelMode = "fly" | "drive" | "walk";
+export type TravelMode = "fly" | "drive" | "bike" | "walk";
 /** Light and sky. */
 export type Atmosphere = "day" | "golden" | "dusk" | "night";
 
@@ -156,6 +156,7 @@ const CLOUD_RANGE = 16_000;
 /** Ground modes: top speed (m/s), acceleration, turn rate (rad/s at full lock), eye height of the chase camera. */
 const GROUND_MODES = {
   drive: { maxSpeed: 32, reverse: 8, accel: 9, brake: 18, turn: 1.25, camera: new THREE.Vector3(0, 3.6, 10.5), look: 2.2 },
+  bike: { maxSpeed: 9, reverse: 1.5, accel: 4, brake: 10, turn: 1.7, camera: new THREE.Vector3(0, 2.8, 6.4), look: 1.8 },
   walk: { maxSpeed: 5.5, reverse: 2.5, accel: 6, brake: 12, turn: 2.4, camera: new THREE.Vector3(0, 2.6, 5.2), look: 1.6 },
 } as const;
 /** Job pointers float this high above the street in the ground modes (they sit at 120 m when flying). */
@@ -189,6 +190,9 @@ export class FlightGame {
   private plane: PlaneModel;
   private car: GroundModel;
   private walker: GroundModel;
+  private bike: GroundModel & { lean: THREE.Group };
+  /** Bike: current lean into the turn (radians). */
+  private lean = 0;
   private travelMode: TravelMode = "fly";
   /** Ground modes: signed speed (m/s) and distance travelled (for the wheel / leg animation). */
   private groundSpeed = 0;
@@ -261,8 +265,9 @@ export class FlightGame {
     this.scene.add(this.plane.root);
     this.car = createCar();
     this.walker = createWalker();
-    this.car.root.visible = this.walker.root.visible = false;
-    this.scene.add(this.car.root, this.walker.root);
+    this.bike = createBike();
+    this.car.root.visible = this.walker.root.visible = this.bike.root.visible = false;
+    this.scene.add(this.car.root, this.walker.root, this.bike.root);
     this.addClouds();
     this.applyAtmosphere();
 
@@ -330,7 +335,7 @@ export class FlightGame {
   }
 
   /**
-   * Switch between flying, driving and walking. Landing puts the car or walker on the street
+   * Switch between flying, driving, cycling and walking. Landing puts the car, bike or walker on the street
    * right under the plane, facing the same way; taking off climbs from where you are.
    */
   setTravelMode(mode: TravelMode) {
@@ -447,6 +452,7 @@ export class FlightGame {
     this.plane.dispose();
     this.car.dispose();
     this.walker.dispose();
+    this.bike.dispose();
     this.explosion.geometry.dispose();
     (this.explosion.material as THREE.Material).dispose();
     this.skyTexture.dispose();
@@ -535,7 +541,7 @@ export class FlightGame {
     this.plane.root.position.copy(this.position);
     this.plane.root.quaternion.copy(this.quaternion);
     this.plane.propeller.rotation.z += dt * (20 + this.throttle * 60);
-    for (const model of [this.car, this.walker]) {
+    for (const model of [this.car, this.walker, this.bike]) {
       model.root.position.copy(this.position);
       model.root.quaternion.copy(this.quaternion);
     }
@@ -668,8 +674,12 @@ export class FlightGame {
     else this.groundSpeed -= Math.sign(this.groundSpeed) * Math.min(Math.abs(this.groundSpeed), spec.accel * 0.6 * dt);
     this.groundSpeed = THREE.MathUtils.clamp(this.groundSpeed, -spec.reverse, spec.maxSpeed);
 
-    // Cars turn with speed (and reverse steering backwards); walkers can turn on the spot.
-    const grip = this.travelMode === "drive" ? THREE.MathUtils.clamp(Math.abs(this.groundSpeed) / 6, 0, 1) * Math.sign(this.groundSpeed || 1) : 1;
+    // Cars and bikes turn with speed (and reverse steering backwards); walkers can turn on the spot.
+    const rolling = this.travelMode === "drive" ? 6 : this.travelMode === "bike" ? 2 : 0;
+    const grip = rolling ? THREE.MathUtils.clamp(Math.abs(this.groundSpeed) / rolling, 0, 1) * Math.sign(this.groundSpeed || 1) : 1;
+    const targetLean = this.travelMode === "bike" ? -steer * 0.35 * THREE.MathUtils.clamp(this.groundSpeed / spec.maxSpeed, 0, 1) : 0;
+    this.lean += (targetLean - this.lean) * (1 - Math.exp(-6 * dt));
+    this.bike.lean.rotation.z = this.lean;
     this.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(AXIS_Y, -steer * spec.turn * grip * dt));
     this.quaternion.normalize();
 
@@ -678,7 +688,7 @@ export class FlightGame {
     if (this.world && Math.abs(step) > 0) {
       const dir = forward.clone().multiplyScalar(Math.sign(step));
       this.raycaster.set(new THREE.Vector3(this.position.x, this.position.y + 1, this.position.z), dir);
-      this.raycaster.far = Math.abs(step) + (this.travelMode === "drive" ? 2.4 : 0.6);
+      this.raycaster.far = Math.abs(step) + (this.travelMode === "drive" ? 2.4 : this.travelMode === "bike" ? 1.1 : 0.6);
       if (this.raycaster.intersectObjects(this.world.colliders, true)[0]) {
         this.groundSpeed = 0;
         return;
@@ -697,9 +707,17 @@ export class FlightGame {
     this.groundY = this.position.y;
 
     this.odometer += step;
-    const model = this.travelMode === "drive" ? this.car : this.walker;
+    const model = this.travelMode === "drive" ? this.car : this.travelMode === "bike" ? this.bike : this.walker;
     if (this.travelMode === "drive") {
       for (const wheel of model.parts) wheel.rotation.x -= step / 0.42;
+    } else if (this.travelMode === "bike") {
+      const [front, rear, crank, left, right] = model.parts;
+      front.rotation.x -= step / 0.34;
+      rear.rotation.x -= step / 0.34;
+      // Pedalling at a gear of about 2.2 wheel turns per crank turn; legs follow the pedals.
+      crank.rotation.x -= step / 0.34 / 2.2;
+      left.rotation.x = 0.55 + Math.sin(crank.rotation.x) * 0.45;
+      right.rotation.x = 0.55 - Math.sin(crank.rotation.x) * 0.45;
     } else {
       const swing = Math.sin(this.odometer * 2.2) * Math.min(1, Math.abs(this.groundSpeed) / 2) * 0.6;
       model.parts[0].rotation.x = swing;
@@ -712,6 +730,7 @@ export class FlightGame {
     this.plane.root.visible = !ground && !this.crashed && this.cameraMode !== "cockpit";
     this.car.root.visible = this.travelMode === "drive";
     this.walker.root.visible = this.travelMode === "walk";
+    this.bike.root.visible = this.travelMode === "bike";
   }
 
   private applyAtmosphere() {

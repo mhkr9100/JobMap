@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  Bike,
   Car,
   ChevronDown,
   Footprints,
@@ -41,7 +42,8 @@ const GROUND_LABEL: Record<GroundStyle, string> = { illustrated: "Illustrated ma
 const TRAVEL_MODES: { mode: TravelMode; label: string; Icon: typeof Plane; key: string }[] = [
   { mode: "fly", label: "Fly", Icon: Plane, key: "1" },
   { mode: "drive", label: "Drive", Icon: Car, key: "2" },
-  { mode: "walk", label: "Walk", Icon: Footprints, key: "3" },
+  { mode: "bike", label: "Bike", Icon: Bike, key: "3" },
+  { mode: "walk", label: "Walk", Icon: Footprints, key: "4" },
 ];
 
 const INITIAL_HUD: HudState = {
@@ -72,7 +74,7 @@ const CONTROLS: [string[], string][] = [
   [["Space"], "Hold"],
   [["C"], "Camera"],
   [["M"], "Map of all jobs"],
-  [["1", "2", "3"], "Fly / drive / walk"],
+  [["1", "2", "3", "4"], "Fly / drive / bike / walk"],
   [["T"], "Light"],
   [["R"], "Reset"],
 ];
@@ -82,7 +84,7 @@ const GROUND_CONTROLS: [string[], string][] = [
   [["E"], "Nearest jobs"],
   [["Space"], "Pause"],
   [["M"], "Map of all jobs"],
-  [["1", "2", "3"], "Fly / drive / walk"],
+  [["1", "2", "3", "4"], "Fly / drive / bike / walk"],
   [["T"], "Light"],
   [["R"], "Back on the street"],
 ];
@@ -382,7 +384,8 @@ export default function FlightGame() {
       if (key === "m") setMapExpanded((open) => !open);
       if (key === "1") gameRef.current?.setTravelMode("fly");
       if (key === "2") gameRef.current?.setTravelMode("drive");
-      if (key === "3") gameRef.current?.setTravelMode("walk");
+      if (key === "3") gameRef.current?.setTravelMode("bike");
+      if (key === "4") gameRef.current?.setTravelMode("walk");
       if (key === "t") cycleAtmosphereRef.current();
       if (key === "g") cycleGroundRef.current();
       if (key === "?") setShowControls((open) => !open);
@@ -475,7 +478,7 @@ export default function FlightGame() {
   const target: NearbyPlace | null = status?.target ?? null;
   const flying = hud.travelMode === "fly";
   const speedMph = Math.round(hud.speedKts * 1.151);
-  const maxSpeedMph = flying ? 350 : hud.travelMode === "drive" ? 72 : 13;
+  const maxSpeedMph = flying ? 350 : hud.travelMode === "drive" ? 72 : hud.travelMode === "bike" ? 22 : 13;
   const blurOnEscape = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") e.currentTarget.blur();
   };
@@ -745,7 +748,7 @@ export default function FlightGame() {
             <Kbd>E</Kbd> Nearest jobs
           </span>
           <span className="flex items-center gap-1">
-            <Kbd>1 2 3</Kbd> Mode
+            <Kbd>1–4</Kbd> Mode
           </span>
         </div>
       </div>

@@ -109,3 +109,85 @@ export function createWalker(): GroundModel {
   }
   return { root, parts: legs, dispose };
 }
+
+/**
+ * A city bike with its rider. parts: [front wheel, rear wheel, crank, left leg, right leg];
+ * the wheels and crank turn with the distance travelled and the legs follow the pedals.
+ * The rider and bike sit in `lean`, which the engine tilts into turns.
+ */
+export function createBike(): GroundModel & { lean: THREE.Group } {
+  const { root, mat, add, dispose } = builder();
+  const lean = new THREE.Group();
+  root.add(lean);
+  const frame = mat(0x14b8a6, { roughness: 0.35 });
+  const dark = mat(0x1f2937, { roughness: 0.8 });
+  const chrome = mat(0xe5e7eb, { metalness: 0.4, roughness: 0.3 });
+  const jacket = mat(0xf97316);
+  const skin = mat(0xf2c7a5);
+  const pants = mat(0x334155);
+  const helmet = mat(0xfff7e6);
+  const basket = mat(0xd4a373, { roughness: 0.8 });
+
+  const R = 0.34;
+  const wheels: THREE.Object3D[] = [];
+  for (const z of [-0.55, 0.55]) {
+    const wheel = new THREE.Group();
+    wheel.position.set(0, R, z);
+    const tyre = add(new THREE.TorusGeometry(R, 0.045, 8, 24), dark, 0, 0, 0, wheel);
+    tyre.rotation.y = Math.PI / 2;
+    for (let i = 0; i < 3; i++) {
+      const spoke = add(new THREE.CylinderGeometry(0.012, 0.012, R * 2, 4), chrome, 0, 0, 0, wheel);
+      spoke.rotation.x = (i * Math.PI) / 3;
+    }
+    lean.add(wheel);
+    wheels.push(wheel);
+  }
+
+  // Frame: tubes between named points (x = 0 plane).
+  const tube = (a: [number, number], b: [number, number], r = 0.03, material: THREE.Material = frame) => {
+    const dy = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const len = Math.hypot(dy, dz);
+    const m = add(new THREE.CylinderGeometry(r, r, len, 6), material, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, lean);
+    m.rotation.x = Math.atan2(dz, dy);
+    return m;
+  };
+  const crankAt: [number, number] = [0.32, 0.05]; // [y, z]
+  const seatAt: [number, number] = [0.85, 0.22];
+  const headAt: [number, number] = [0.85, -0.42];
+  tube([R, 0.55], crankAt);
+  tube(crankAt, seatAt);
+  tube(seatAt, headAt);
+  tube(crankAt, headAt);
+  tube(headAt, [R, -0.55]);
+  tube([R, 0.55], seatAt, 0.025);
+  tube([0.85, -0.42], [1.0, -0.38], 0.025, chrome);
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.55, 6), chrome, 0, 1.0, -0.38, lean).rotation.z = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.16, 0.05, 0.26), dark, 0, 0.9, 0.24, lean);
+  add(new THREE.BoxGeometry(0.3, 0.2, 0.22), basket, 0, 0.88, -0.62, lean);
+
+  const crank = new THREE.Group();
+  crank.position.set(0, crankAt[0], crankAt[1]);
+  add(new THREE.BoxGeometry(0.03, 0.34, 0.04), chrome, 0.08, 0, 0, crank);
+  add(new THREE.BoxGeometry(0.03, 0.34, 0.04), chrome, -0.08, 0, 0, crank).rotation.x = Math.PI;
+  lean.add(crank);
+
+  // Rider: leaning forward over the bars.
+  const torso = add(new THREE.CapsuleGeometry(0.2, 0.42, 6, 12), jacket, 0, 1.28, 0.02, lean);
+  torso.rotation.x = -0.5;
+  add(new THREE.SphereGeometry(0.17, 14, 12), skin, 0, 1.62, -0.18, lean);
+  add(new THREE.SphereGeometry(0.19, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), helmet, 0, 1.66, -0.18, lean);
+  for (const x of [-0.2, 0.2]) {
+    const arm = add(new THREE.CapsuleGeometry(0.055, 0.42, 4, 8), jacket, x, 1.2, -0.22, lean);
+    arm.rotation.x = -1.0;
+  }
+  const legs: THREE.Object3D[] = [];
+  for (const x of [-0.11, 0.11]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.95, 0.2);
+    add(new THREE.CapsuleGeometry(0.075, 0.5, 4, 8), pants, 0, -0.3, 0, hip);
+    lean.add(hip);
+    legs.push(hip);
+  }
+  return { root, parts: [...wheels, crank, ...legs], dispose, lean };
+}
